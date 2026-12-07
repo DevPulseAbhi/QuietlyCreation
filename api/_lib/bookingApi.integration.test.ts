@@ -1,0 +1,340 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { deleteApp, initializeApp } from 'firebase/app'
+import {
+  connectAuthEmulator,
+  getAuth,
+  signInWithEmailAndPassword,
+} from 'firebase/auth'
+import {
+  connectFirestoreEmulator,
+  getFirestore,
+} from 'firebase/firestore'
+import createBookingHandler from '../bookings/create'
+import statusBookingHandler from '../bookings/status'
+import paymentBookingHandler from '../bookings/payment'
+import { getAdminAuth, getAdminFirestore } from './firebaseAdmin'
+import type { ApiRequest, ApiResponse } from './http'
+
+const isEmulatorRun = Boolean(
+  process.env.FIREBASE_AUTH_EMULATOR_HOST && process.env.FIRESTORE_EMULATOR_HOST,
+)
+
+const projectId = process.env.FIREBASE_PROJECT_ID || 'demo-quietly-creation'
+const appConfig = {
+  apiKey: 'demo-api-key',
+  authDomain: `${projectId}.firebaseapp.com`,
+  projectId,
+  appId: '1:123456789:web:quietly-vercel-api-test',
+}
+
+type TestResponse = ApiResponse & {
+  statusCode: number
+  body: unknown
+  headers: Record<string, string>
+}
+
+function responseStub(): TestResponse {
+  const response: TestResponse = {
+    statusCode: 0,
+    body: null,
+    headers: {},
+    setHeader(name, value) {
+      response.headers[name] = value
+    },
+    status(code) {
+      response.statusCode = code
+      return response
+    },
+    json(body) {
+      response.body = body
+    },
+  }
+  return response
+}
+
+async function invoke(
+  handler: (request: ApiRequest, response: ApiResponse) => Promise<void>,
+  token: string | null,
+  body: unknown,
+  method = 'POST',
+) {
+  const response = responseStub()
+  await handler({
+    method,
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+    body,
+  }, response)
+  return response
+}
+
+function futureDate(daysAhead: number) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const part = (type: string) => parts.find((item) => item.type === type)?.value
+  const today = `${part('year')}-${part('month')}-${part('day')}`
+  const date = new Date(`${today}T00:00:00.000Z`)
+  date.setUTCDate(date.getUTCDate() + daysAhead)
+  return date.toISOString().slice(0, 10)
+}
+
+function bookingPayload(bookingId: string, date: string, preferredTime = '10:00') {
+  return {
+    bookingId,
+    requestToken: `test-request-${bookingId}`,
+    serviceId: 'nail-art',
+    customerName: 'Customer Example',
+    customerPhone: '8194018002',
+    appointmentDate: date,
+    preferredTime,
+    homeVisitAddress: {
+      addressLine: 'House 15, Main Road',
+      locality: 'More Khurd',
+      city: 'Meerut',
+      pincode: '250404',
+      landmark: null,
+    },
+    specialInstructions: '',
+    referenceImagePath: null,
+  }
+}
+
+function responseBody(response: TestResponse) {
+  return response.body as Record<string, unknown>
+}
+
+describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
+  let customerApp: ReturnType<typeof initializeApp>
+  let customerToken = ''
+  let adminApp: ReturnType<typeof initializeApp>
+  let adminToken = ''
+  let adminDb: ReturnType<typeof getAdminFirestore>
+
+  beforeAll(async () => {
+    process.env.FIREBASE_PROJECT_ID = projectId
+    process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099'
+    process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080'
+    const adminAuth = getAdminAuth()
+    adminDb = getAdminFirestore()
+
+    customerApp = initializeApp(appConfig, 'vercel-api-customer')
+    const customerAuth = getAuth(customerApp)
+    connectAuthEmulator(customerAuth, 'http://127.0.0.1:9099', { disableWarnings: true })
+    connectFirestoreEmulator(getFirestore(customerApp), '127.0.0.1', 8080)
+    await adminAuth.createUser({
+      uid: 'vercel-api-customer',
+      email: 'customer@example.com',
+      password: 'quietly-test-password',
+    })
+    await signInWithEmailAndPassword(customerAuth, 'customer@example.com', 'quietly-test-password')
+    customerToken = await customerAuth.currentUser!.getIdToken(true)
+
+    adminApp = initializeApp(appConfig, 'vercel-api-admin')
+    const adminClientAuth = getAuth(adminApp)
+    connectAuthEmulator(adminClientAuth, 'http://127.0.0.1:9099', { disableWarnings: true })
+    connectFirestoreEmulator(getFirestore(adminApp), '127.0.0.1', 8080)
+    await adminAuth.createUser({
+      uid: 'vercel-api-admin',
+      email: 'admin@example.com',
+      password: 'quietly-test-password',
+    })
+    await adminAuth.setCustomUserClaims('vercel-api-admin', { admin: true })
+    await signInWithEmailAndPassword(adminClientAuth, 'admin@example.com', 'quietly-test-password')
+    adminToken = await adminClientAuth.currentUser!.getIdToken(true)
+
+    const weekDays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+    await adminDb.collection('services').doc('nail-art').set({
+      categoryId: 'beauty-services',
+      categoryName: 'Beauty Services',
+      name: 'Nail Art',
+      description: 'Creative nail art and personalized designs.',
+      durationMinutes: 60,
+      price: { amount: 1500, currency: 'INR' },
+      coverImageURL: null,
+      isPublished: true,
+      sortOrder: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    await adminDb.collection('settings').doc('public').set({
+      isPublished: true,
+      displayName: 'Quietly Creation',
+      contactPerson: 'Quietly Creation',
+      phone: '',
+      email: 'admin@example.com',
+      businessHours: Object.fromEntries(weekDays.map((day) => [day, '00:00-23:59'])),
+      availableTimes: [],
+      unavailableDates: [],
+      serviceAreas: [{ locality: 'More Khurd', city: 'Meerut', pincodes: ['250404'] }],
+      isBookingOpen: true,
+      updatedAt: new Date(),
+    })
+  })
+
+  afterAll(async () => {
+    if (customerApp) await deleteApp(customerApp)
+    if (adminApp) await deleteApp(adminApp)
+  })
+
+  it('authenticates customers/admins and runs booking, approval, buffer, payment and refund flows', async () => {
+    const noToken = await invoke(createBookingHandler, null, {})
+    expect(noToken.statusCode).toBe(401)
+    const wrongMethod = await invoke(createBookingHandler, customerToken, {}, 'GET')
+    expect(wrongMethod.statusCode).toBe(405)
+
+    const date = futureDate(5)
+    const first = bookingPayload('aaaaaaaaaaaaaaaaaaaa', date)
+    const created = await invoke(createBookingHandler, customerToken, first)
+    expect(created.statusCode).toBe(200)
+    expect(responseBody(created)).toMatchObject({
+      bookingId: first.bookingId,
+      priceSnapshot: { amount: 1500, currency: 'INR' },
+      idempotent: false,
+    })
+    const repeated = await invoke(createBookingHandler, customerToken, first)
+    expect(responseBody(repeated).idempotent).toBe(true)
+    expect((await adminDb.collection('bookings').doc(first.bookingId).get()).data()?.status).toBe('pending')
+
+    const customerAdminAction = await invoke(statusBookingHandler, customerToken, {
+      bookingId: first.bookingId,
+      action: 'confirm',
+      confirmedDate: date,
+      confirmedTime: '10:00',
+    })
+    expect(customerAdminAction.statusCode).toBe(403)
+
+    const confirmed = await invoke(statusBookingHandler, adminToken, {
+      bookingId: first.bookingId,
+      action: 'confirm',
+      confirmedDate: date,
+      confirmedTime: '10:00',
+    })
+    expect(confirmed.statusCode).toBe(200)
+    expect(responseBody(confirmed).status).toBe('confirmed')
+
+    const buffered = bookingPayload('bbbbbbbbbbbbbbbbbbbb', date, '12:59')
+    expect((await invoke(createBookingHandler, customerToken, buffered)).statusCode).toBe(200)
+    const tooSoon = await invoke(statusBookingHandler, adminToken, {
+      bookingId: buffered.bookingId,
+      action: 'confirm',
+      confirmedDate: date,
+      confirmedTime: '12:59',
+    })
+    expect(tooSoon.statusCode).toBe(409)
+    expect(responseBody(tooSoon)).toMatchObject({
+      error: { code: 'already-exists' },
+    })
+    const twoHoursLater = await invoke(statusBookingHandler, adminToken, {
+      bookingId: buffered.bookingId,
+      action: 'confirm',
+      confirmedDate: date,
+      confirmedTime: '13:00',
+    })
+    expect(twoHoursLater.statusCode).toBe(200)
+
+    const lateDate = futureDate(6)
+    const late = bookingPayload('cccccccccccccccccccc', lateDate, '22:00')
+    await invoke(createBookingHandler, customerToken, late)
+    const lateConfirmed = await invoke(statusBookingHandler, adminToken, {
+      bookingId: late.bookingId,
+      action: 'confirm',
+      confirmedDate: lateDate,
+      confirmedTime: '22:00',
+    })
+    expect(lateConfirmed.statusCode).toBe(200)
+
+    const nextDate = futureDate(7)
+    const early = bookingPayload('dddddddddddddddddddd', nextDate, '00:59')
+    await invoke(createBookingHandler, customerToken, early)
+    const crossMidnightConflict = await invoke(statusBookingHandler, adminToken, {
+      bookingId: early.bookingId,
+      action: 'confirm',
+      confirmedDate: nextDate,
+      confirmedTime: '00:59',
+    })
+    expect(crossMidnightConflict.statusCode).toBe(409)
+    const crossMidnightBuffered = await invoke(statusBookingHandler, adminToken, {
+      bookingId: early.bookingId,
+      action: 'confirm',
+      confirmedDate: nextDate,
+      confirmedTime: '01:00',
+    })
+    expect(crossMidnightBuffered.statusCode).toBe(200)
+
+    const simultaneousDate = futureDate(8)
+    const simultaneous = [
+      bookingPayload('eeeeeeeeeeeeeeeeeeee', simultaneousDate),
+      bookingPayload('ffffffffffffffffffff', simultaneousDate),
+    ]
+    await Promise.all(simultaneous.map((booking) => invoke(createBookingHandler, customerToken, booking)))
+    const simultaneousResults = await Promise.all(simultaneous.map((booking) => invoke(
+      statusBookingHandler,
+      adminToken,
+      {
+        bookingId: booking.bookingId,
+        action: 'confirm',
+        confirmedDate: simultaneousDate,
+        confirmedTime: '09:00',
+      },
+    )))
+    expect(simultaneousResults.map((result) => result.statusCode).sort()).toEqual([200, 409])
+
+    const adminDate = futureDate(9)
+    const rejected = bookingPayload('gggggggggggggggggggg', adminDate)
+    const cancelled = bookingPayload('hhhhhhhhhhhhhhhhhhhh', adminDate)
+    await Promise.all([
+      invoke(createBookingHandler, customerToken, rejected),
+      invoke(createBookingHandler, customerToken, cancelled),
+    ])
+    const rejection = await invoke(statusBookingHandler, adminToken, {
+      bookingId: rejected.bookingId,
+      action: 'reject',
+      reason: 'The requested time is unavailable.',
+    })
+    expect(rejection.statusCode).toBe(200)
+    expect((await adminDb.collection('bookings').doc(rejected.bookingId).get()).data()?.status).toBe('rejected')
+
+    await invoke(statusBookingHandler, adminToken, {
+      bookingId: cancelled.bookingId,
+      action: 'confirm',
+      confirmedDate: adminDate,
+      confirmedTime: '15:00',
+    })
+    const cancellation = await invoke(statusBookingHandler, adminToken, {
+      bookingId: cancelled.bookingId,
+      action: 'cancel',
+      reason: 'The customer cancelled the visit.',
+    })
+    expect(cancellation.statusCode).toBe(200)
+    expect((await adminDb.collection('bookings').doc(cancelled.bookingId).get()).data()?.status).toBe('cancelled')
+
+    const started = await invoke(statusBookingHandler, adminToken, {
+      bookingId: first.bookingId,
+      action: 'in_progress',
+    })
+    expect(responseBody(started).status).toBe('in_progress')
+    const completed = await invoke(statusBookingHandler, adminToken, {
+      bookingId: first.bookingId,
+      action: 'complete',
+    })
+    expect(responseBody(completed).status).toBe('completed')
+
+    const payment = await invoke(paymentBookingHandler, adminToken, {
+      bookingId: first.bookingId,
+      action: 'record_payment',
+      amount: 1500,
+      method: 'UPI',
+    })
+    expect(payment.statusCode).toBe(200)
+    expect((await adminDb.collection('bookings').doc(first.bookingId).get()).data()?.paymentStatus).toBe('paid')
+    const refund = await invoke(paymentBookingHandler, adminToken, {
+      bookingId: first.bookingId,
+      action: 'record_refund',
+    })
+    expect(refund.statusCode).toBe(200)
+    expect((await adminDb.collection('bookings').doc(first.bookingId).get()).data()?.paymentStatus).toBe('refunded')
+  })
+})

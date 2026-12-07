@@ -1,0 +1,110 @@
+{
+  "generatedAt": "2026-12-06T17:29:16+05:30",
+  "generatedOnPlatform": "win32",
+  "projectType": "webapp",
+  "setup": [
+    {
+      "command": "docker",
+      "args": ["compose", "build", "app"],
+      "timeoutSeconds": 600
+    }
+  ],
+  "assertions": [
+    {
+      "name": "typescript-check",
+      "kind": "process",
+      "command": "docker",
+      "args": ["compose", "run", "--rm", "app", "npm", "run", "check"],
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "production-build",
+      "kind": "process",
+      "command": "docker",
+      "args": ["compose", "run", "--rm", "app", "npm", "run", "build"],
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "tests-pass",
+      "kind": "process",
+      "command": "docker",
+      "args": ["compose", "run", "--rm", "app", "npm", "test"],
+      "verificationMethod": "test-results",
+      "expected": "0",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "login-route-http",
+      "kind": "http-probe",
+      "startCommand": "docker",
+      "startArgs": [
+        "compose",
+        "run",
+        "--rm",
+        "-p",
+        "5174:5173",
+        "app",
+        "npm",
+        "run",
+        "dev",
+        "--",
+        "--host",
+        "0.0.0.0"
+      ],
+      "url": "http://localhost:5174/login",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "booking-route-http",
+      "kind": "http-probe",
+      "startCommand": "docker",
+      "startArgs": [
+        "compose",
+        "run",
+        "--rm",
+        "-p",
+        "5174:5173",
+        "app",
+        "npm",
+        "run",
+        "dev",
+        "--",
+        "--host",
+        "0.0.0.0"
+      ],
+      "url": "http://localhost:5174/booking",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "admin-route-http",
+      "kind": "http-probe",
+      "startCommand": "docker",
+      "startArgs": [
+        "compose",
+        "run",
+        "--rm",
+        "-p",
+        "5174:5173",
+        "app",
+        "npm",
+        "run",
+        "dev",
+        "--",
+        "--host",
+        "0.0.0.0"
+      ],
+      "url": "http://localhost:5174/admin",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 120
+    }
+  ]
+}

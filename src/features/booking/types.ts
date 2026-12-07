@@ -1,0 +1,61 @@
+export const bookingSteps = [
+  'Service',
+  'Date',
+  'Preferred time',
+  'Your details',
+  'Extras',
+  'Review',
+] as const
+
+export type BookingStep = 0 | 1 | 2 | 3 | 4 | 5
+
+export type BookingDraft = {
+  serviceId: string
+  appointmentDate: string
+  preferredTime: string
+  customerName: string
+  phone: string
+  email: string
+  addressLine: string
+  locality: string
+  city: string
+  pincode: string
+  landmark: string
+  referenceImage: File | null
+  instructions: string
+}
+
+export type HomeVisitAddress = {
+  addressLine: string
+  locality: string
+  city: string
+  pincode: string
+  landmark: string | null
+}
+
+export type HomeVisitServiceArea = {
+  locality: string
+  city: string
+  pincodes: string[]
+}
+
+export type BookingField = keyof BookingDraft
+export type BookingErrors = Partial<Record<BookingField, string>>
+
+export function createEmptyBookingDraft(serviceId = ''): BookingDraft {
+  return {
+    serviceId,
+    appointmentDate: '',
+    preferredTime: '',
+    customerName: '',
+    phone: '',
+    email: '',
+    addressLine: '',
+    locality: '',
+    city: '',
+    pincode: '',
+    landmark: '',
+    referenceImage: null,
+    instructions: '',
+  }
+}

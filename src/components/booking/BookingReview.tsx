@@ -1,0 +1,107 @@
+import { CalendarDays, Clock3, Home, Image as ImageIcon, UserRound } from 'lucide-react'
+import type { BookingDraft } from '../../features/booking/types'
+import type { ServiceCatalogItem } from '../../features/services/types'
+import { formatServicePrice } from '../../features/services/formatServicePrice'
+
+type BookingReviewProps = {
+  draft: BookingDraft
+  service?: ServiceCatalogItem
+}
+
+function formatDate(value: string) {
+  if (!value) {
+    return 'Not selected'
+  }
+
+  return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  })
+}
+
+export function BookingReview({ draft, service }: BookingReviewProps) {
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl border border-muted-rose/20 bg-ivory/70 p-5">
+        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-rose">Request, not confirmation</p>
+        <p className="mt-2 text-sm leading-6 text-espresso/75">
+          Your date and time are preferences only. The home visit is not confirmed until Quietly Creation accepts the request.
+        </p>
+      </div>
+
+      <section aria-labelledby="review-service-heading" className="rounded-2xl border border-espresso/10 bg-soft-white p-5 sm:p-6">
+        <h3 id="review-service-heading" className="flex items-center gap-2 font-semibold text-espresso">
+          <CalendarDays size={17} className="text-muted-rose" aria-hidden="true" />
+          Service & preferred visit time
+        </h3>
+        <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-xs text-espresso/55">Requested service</dt>
+            <dd className="mt-1 font-medium text-espresso">{service?.name ?? 'Not selected'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-espresso/55">Service duration & price</dt>
+            <dd className="mt-1 font-medium text-espresso">
+              {service?.durationMinutes ? `${service.durationMinutes} min` : 'Duration not listed'}
+              {' · '}
+              {service ? formatServicePrice(service.price) ?? 'Price not listed' : 'Price not listed'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-espresso/55">Preferred date</dt>
+            <dd className="mt-1 font-medium text-espresso">{formatDate(draft.appointmentDate)}</dd>
+          </div>
+          <div>
+            <dt className="flex items-center gap-1.5 text-xs text-espresso/55">
+              <Clock3 size={13} aria-hidden="true" /> Preferred time · request only
+            </dt>
+            <dd className="mt-1 font-medium text-espresso">{draft.preferredTime || 'Not selected'}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section aria-labelledby="review-address-heading" className="rounded-2xl border border-espresso/10 bg-soft-white p-5 sm:p-6">
+        <h3 id="review-address-heading" className="flex items-center gap-2 font-semibold text-espresso">
+          <Home size={17} className="text-muted-rose" aria-hidden="true" />
+          Home-visit address
+        </h3>
+        <address className="mt-4 whitespace-pre-line text-sm leading-6 not-italic text-espresso/75">
+          {[draft.addressLine, draft.locality, `${draft.city} ${draft.pincode}`, draft.landmark ? `Landmark: ${draft.landmark}` : '']
+            .filter(Boolean)
+            .join('\n')}
+        </address>
+      </section>
+
+      <section aria-labelledby="review-customer-heading" className="rounded-2xl border border-espresso/10 bg-soft-white p-5 sm:p-6">
+        <h3 id="review-customer-heading" className="flex items-center gap-2 font-semibold text-espresso">
+          <UserRound size={17} className="text-muted-rose" aria-hidden="true" />
+          Your details
+        </h3>
+        <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
+          <div><dt className="text-xs text-espresso/55">Name</dt><dd className="mt-1 break-words font-medium text-espresso">{draft.customerName}</dd></div>
+          <div><dt className="text-xs text-espresso/55">Phone</dt><dd className="mt-1 break-words font-medium text-espresso">{draft.phone}</dd></div>
+          <div><dt className="text-xs text-espresso/55">Email</dt><dd className="mt-1 break-words font-medium text-espresso">{draft.email}</dd></div>
+        </dl>
+      </section>
+
+      <section aria-labelledby="review-extras-heading" className="rounded-2xl border border-espresso/10 bg-soft-white p-5 sm:p-6">
+        <h3 id="review-extras-heading" className="flex items-center gap-2 font-semibold text-espresso">
+          <ImageIcon size={17} className="text-muted-rose" aria-hidden="true" />
+          Reference & notes
+        </h3>
+        <p className="mt-4 text-sm text-espresso/75">
+          {draft.referenceImage ? draft.referenceImage.name : 'No reference image attached'}
+        </p>
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-espresso/65">
+          {draft.instructions || 'No special instructions'}
+        </p>
+      </section>
+
+      <p className="text-xs leading-5 text-espresso/55">
+        No payment is collected now. The preferred time is not a reserved slot; the home visit and final appointment time require approval.
+      </p>
+    </div>
+  )
+}

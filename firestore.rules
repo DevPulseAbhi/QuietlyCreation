@@ -1,0 +1,307 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && 'admin' in request.auth.token
+        && request.auth.token.admin == true;
+    }
+
+    function validOptionalString(value, maxLength) {
+      return value == null || (value is string && value.size() <= maxLength);
+    }
+
+    function validService(data) {
+      return data.keys().hasAll([
+          'categoryId', 'categoryName', 'name', 'description',
+          'durationMinutes', 'price', 'coverImageURL', 'isPublished',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'categoryId', 'categoryName', 'name', 'description',
+          'durationMinutes', 'price', 'coverImageURL', 'isPublished',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.categoryId is string
+        && data.categoryId.size() >= 1
+        && data.categoryId.size() <= 80
+        && data.categoryName is string
+        && data.categoryName.size() >= 1
+        && data.categoryName.size() <= 100
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.description is string
+        && data.description.size() >= 1
+        && data.description.size() <= 2000
+        && (data.durationMinutes == null
+          || (data.durationMinutes is int
+            && data.durationMinutes >= 1
+            && data.durationMinutes <= 1440))
+        && (data.price == null
+          || (data.price is map
+            && data.price.keys().hasAll(['amount', 'currency'])
+            && data.price.keys().hasOnly(['amount', 'currency'])
+            && data.price.amount is number
+            && data.price.amount >= 0
+            && data.price.currency is string
+            && data.price.currency.matches('^[A-Z]{3}$')))
+        && validOptionalString(data.coverImageURL, 2048)
+        && (data.coverImageURL == null
+          || data.coverImageURL.matches('^https?://.*')
+          || data.coverImageURL.matches('^/assets/([A-Za-z0-9_-]+/)*[A-Za-z0-9][A-Za-z0-9._-]*$'))
+        && data.isPublished is bool
+        && data.sortOrder is int
+        && data.sortOrder >= 0;
+    }
+
+    function isPublishedService(serviceId, serviceName) {
+      return exists(/databases/$(database)/documents/services/$(serviceId))
+        && get(/databases/$(database)/documents/services/$(serviceId)).data.isPublished == true
+        && get(/databases/$(database)/documents/services/$(serviceId)).data.name == serviceName;
+    }
+
+    function isCatalogService(serviceId, serviceName) {
+      return (serviceId == 'nail-art' && serviceName == 'Nail Art')
+        || (serviceId == 'nail-extension' && serviceName == 'Nail Extension')
+        || (serviceId == 'mehandi' && serviceName == 'Mehandi')
+        || (serviceId == 'facial' && serviceName == 'Facial');
+    }
+
+    function isBookableService(serviceId, serviceName) {
+      return isCatalogService(serviceId, serviceName)
+        || isPublishedService(serviceId, serviceName);
+    }
+
+    function acceptsBookingRequests() {
+      let settingsPath = /databases/$(database)/documents/settings/public;
+      return exists(settingsPath)
+        && get(settingsPath).data.isPublished == true
+        && get(settingsPath).data.isBookingOpen == true;
+    }
+
+    function validCustomerCancellationRequest() {
+      return isSignedIn()
+        && resource.data.customerId == request.auth.uid
+        && resource.data.status in ['pending', 'confirmed']
+        && (!('cancellationRequest' in resource.data)
+          || resource.data.cancellationRequest == null
+          || resource.data.cancellationRequest.status != 'requested')
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['cancellationRequest'])
+        && request.resource.data.cancellationRequest is map
+        && request.resource.data.cancellationRequest.keys().hasAll([
+          'reason', 'status', 'requestedAt'
+        ])
+        && request.resource.data.cancellationRequest.keys().hasOnly([
+          'reason', 'status', 'requestedAt'
+        ])
+        && request.resource.data.cancellationRequest.reason is string
+        && request.resource.data.cancellationRequest.reason.size() >= 5
+        && request.resource.data.cancellationRequest.reason.size() <= 300
+        && request.resource.data.cancellationRequest.status == 'requested'
+        && request.resource.data.cancellationRequest.requestedAt == request.time;
+    }
+
+    function validSettings(data) {
+      return data.keys().hasAll([
+          'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
+          'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
+          'isBookingOpen', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
+          'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
+          'isBookingOpen', 'updatedAt'
+        ])
+        && data.isPublished is bool
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.contactPerson is string
+        && data.contactPerson.size() <= 120
+        && data.phone is string
+        && data.phone.size() <= 30
+        && data.email is string
+        && data.email.size() <= 254
+        && data.businessHours is map
+        && data.businessHours.size() <= 7
+        && data.businessHours.keys().hasOnly([
+          'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'
+        ])
+        && data.availableTimes is list
+        && data.availableTimes.size() <= 48
+        && data.unavailableDates is list
+        && data.unavailableDates.size() <= 500
+        && data.serviceAreas is list
+        && data.serviceAreas.size() <= 200
+        && data.isBookingOpen is bool
+        && data.updatedAt == request.time;
+    }
+
+    function validPrivateSettings(data) {
+      return data.keys().hasAll(['address', 'updatedAt'])
+        && data.keys().hasOnly(['address', 'updatedAt'])
+        && data.address is string
+        && data.address.size() <= 500
+        && data.updatedAt == request.time;
+    }
+
+    function validGallery(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'altText', 'imageURL', 'categoryId',
+          'status', 'isFeatured', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'altText', 'imageURL', 'storagePath', 'categoryId',
+          'status', 'isFeatured', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.description is string
+        && data.description.size() <= 2000
+        && data.altText is string
+        && data.altText.size() >= 1
+        && data.altText.size() <= 300
+        && data.imageURL is string
+        && data.imageURL.size() <= 2048
+        && data.imageURL.matches('^https://.*')
+        && (!('storagePath' in data)
+          || (data.storagePath is string && data.storagePath.matches('^gallery/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/[^/]+$')))
+        && data.categoryId is string
+        && data.categoryId.size() >= 1
+        && data.categoryId.size() <= 80
+        && data.status in ['draft', 'approved', 'rejected']
+        && data.isFeatured is bool
+        && data.sortOrder is int
+        && data.sortOrder >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{uid} {
+      allow get: if isAdmin() || isOwner(uid);
+      allow list: if isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasAll([
+          'uid', 'fullName', 'email', 'phoneNumber', 'photoURL',
+          'role', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'fullName', 'email', 'phoneNumber', 'photoURL',
+          'role', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'customer'
+        && validOptionalString(request.resource.data.fullName, 100)
+        && validOptionalString(request.resource.data.phoneNumber, 30)
+        && validOptionalString(request.resource.data.photoURL, 2048)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['fullName', 'phoneNumber', 'updatedAt'])
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.fullName.size() <= 100
+        && validOptionalString(request.resource.data.phoneNumber, 30)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /bookings/{bookingId} {
+      allow get, list: if isAdmin()
+        || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, delete: if false;
+      allow update: if validCustomerCancellationRequest();
+    }
+
+    match /bookingSlots/{slotId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /availabilityLocks/{date} {
+      allow read, write: if false;
+    }
+
+    match /payments/{paymentId} {
+      allow get, list: if isAdmin()
+        || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /services/{serviceId} {
+      allow get, list: if isAdmin() || resource.data.isPublished == true;
+      allow create: if isAdmin()
+        && validService(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && validService(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      allow get, list: if resource.data.status == 'approved';
+      allow create, update, delete: if false;
+    }
+
+    match /gallery/{galleryId} {
+      allow get, list: if isAdmin() || resource.data.status == 'approved';
+      allow create: if isAdmin()
+        && validGallery(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && validGallery(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isAdmin() || (isSignedIn()
+        && settingId == 'public'
+        && (!exists(/databases/$(database)/documents/settings/public)
+          || (resource.data.isPublished == true
+            && resource.data.keys().hasAll([
+              'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
+              'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
+              'isBookingOpen', 'updatedAt'
+            ])
+            && resource.data.keys().hasOnly([
+              'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
+              'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
+              'isBookingOpen', 'updatedAt'
+            ]))));
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && settingId == 'public'
+        && validSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /settings/private {
+      allow get: if isAdmin();
+      allow list: if false;
+      allow create, update: if isAdmin() && validPrivateSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
