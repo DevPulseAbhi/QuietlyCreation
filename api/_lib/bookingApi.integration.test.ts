@@ -9,11 +9,11 @@ import {
   connectFirestoreEmulator,
   getFirestore,
 } from 'firebase/firestore'
-import createBookingHandler from '../bookings/create'
-import statusBookingHandler from '../bookings/status'
-import paymentBookingHandler from '../bookings/payment'
-import { getAdminAuth, getAdminFirestore } from './firebaseAdmin'
-import type { ApiRequest, ApiResponse } from './http'
+import createBookingHandler from '../bookings/create.js'
+import statusBookingHandler from '../bookings/status.js'
+import paymentBookingHandler from '../bookings/payment.js'
+import { getAdminAuth, getAdminFirestore } from './firebaseAdmin.js'
+import type { ApiRequest, ApiResponse } from './http.js'
 
 const isEmulatorRun = Boolean(
   process.env.FIREBASE_AUTH_EMULATOR_HOST && process.env.FIRESTORE_EMULATOR_HOST,

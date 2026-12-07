@@ -25,8 +25,8 @@ import {
   type BookingStatus,
   type HomeVisitAddress,
   type HomeVisitServiceArea,
-} from '../../functions/src/bookingLogic'
-import { ApiError } from './apiError'
+} from '../../functions/src/bookingLogic.js'
+import { ApiError } from './apiError.js'
 
 type Data = DocumentData
 

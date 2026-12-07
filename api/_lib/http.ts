@@ -1,6 +1,6 @@
 import type { DecodedIdToken } from 'firebase-admin/auth'
-import { getAdminAuth } from './firebaseAdmin'
-import { ApiError } from './apiError'
+import { getAdminAuth } from './firebaseAdmin.js'
+import { ApiError } from './apiError.js'
 
 export type ApiRequest = {
   method?: string
