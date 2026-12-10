@@ -116,12 +116,12 @@ service cloud.firestore {
       return data.keys().hasAll([
           'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
           'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
-          'isBookingOpen', 'updatedAt'
+          'isBookingOpen', 'unavailableTimes', 'travelBufferMinutes', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
           'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
-          'isBookingOpen', 'updatedAt'
+          'isBookingOpen', 'unavailableTimes', 'travelBufferMinutes', 'updatedAt'
         ])
         && data.isPublished is bool
         && data.displayName is string
@@ -142,6 +142,11 @@ service cloud.firestore {
         && data.availableTimes.size() <= 48
         && data.unavailableDates is list
         && data.unavailableDates.size() <= 500
+        && data.unavailableTimes is list
+        && data.unavailableTimes.size() <= 500
+        && data.travelBufferMinutes is int
+        && data.travelBufferMinutes >= 120
+        && data.travelBufferMinutes <= 1440
         && data.serviceAreas is list
         && data.serviceAreas.size() <= 200
         && data.isBookingOpen is bool
@@ -274,18 +279,18 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow get: if isAdmin() || (isSignedIn()
         && settingId == 'public'
-        && (!exists(/databases/$(database)/documents/settings/public)
-          || (resource.data.isPublished == true
-            && resource.data.keys().hasAll([
-              'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
-              'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
-              'isBookingOpen', 'updatedAt'
-            ])
-            && resource.data.keys().hasOnly([
-              'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
-              'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
-              'isBookingOpen', 'updatedAt'
-            ]))));
+          && (!exists(/databases/$(database)/documents/settings/public)
+            || (resource.data.isPublished == true
+              && resource.data.keys().hasAll([
+                'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
+                'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
+                'isBookingOpen', 'updatedAt'
+              ])
+              && resource.data.keys().hasOnly([
+                'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
+                'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
+                'isBookingOpen', 'unavailableTimes', 'travelBufferMinutes', 'updatedAt'
+              ]))));
       allow list: if false;
       allow create, update: if isAdmin()
         && settingId == 'public'

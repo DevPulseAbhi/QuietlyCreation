@@ -59,7 +59,11 @@ function validateBookingRequest({ customerId, service, draft }: BookingRequestIn
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.appointmentDate)) {
     throw new FirebaseServiceError('Choose a valid date that is not in the past.')
   }
-  if (!/^\d{2}:\d{2}$/.test(draft.preferredTime)) {
+  const parsedDate = new Date(`${draft.appointmentDate}T00:00:00.000Z`)
+  if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== draft.appointmentDate) {
+    throw new FirebaseServiceError('Choose a valid calendar date.')
+  }
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.preferredTime)) {
     throw new FirebaseServiceError('Choose a valid preferred time.')
   }
   if (draft.instructions.trim().length > 500) {
@@ -131,6 +135,7 @@ export async function submitBookingRequest(input: BookingRequestInput): Promise<
       bookingId,
       requestToken,
       serviceId: service.id,
+      paymentMethod: draft.paymentMethod,
       customerName: draft.customerName.trim(),
       customerPhone: draft.phone.trim(),
       appointmentDate: draft.appointmentDate,

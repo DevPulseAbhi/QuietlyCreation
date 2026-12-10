@@ -32,7 +32,9 @@ type BusinessSettings = {
   isBookingOpen: boolean
   businessHours: Record<string, string>
   unavailableDates: string[]
+  unavailableTimes: string[]
   serviceAreas: HomeVisitServiceArea[]
+  travelBufferMinutes: number
 }
 
 function asData(value: unknown, label: string): Data {
@@ -120,7 +122,7 @@ function parseServiceAreas(value: unknown): HomeVisitServiceArea[] {
 
 function parseSettings(value: Data | undefined): BusinessSettings {
   if (!value) {
-    return { isBookingOpen: true, businessHours: {}, unavailableDates: [], serviceAreas: [] }
+    return { isBookingOpen: true, businessHours: {}, unavailableDates: [], unavailableTimes: [], serviceAreas: [], travelBufferMinutes: 120 }
   }
   const rawHours = value.businessHours ?? {}
   if (typeof rawHours !== 'object' || rawHours === null || Array.isArray(rawHours)) {
@@ -139,6 +141,16 @@ function parseSettings(value: Data | undefined): BusinessSettings {
     || unavailableDates.some((date) => typeof date !== 'string' || !isValidDateKey(date))) {
     throw new HttpsError('failed-precondition', 'Configured unavailable dates are invalid.')
   }
+  const unavailableTimes = value.unavailableTimes ?? []
+  if (!Array.isArray(unavailableTimes) || unavailableTimes.some((time) => typeof time !== 'string'
+    || !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(time)
+    || !isValidDateKey(time.slice(0, 10)) || !isValidTimeKey(time.slice(11)))) {
+    throw new HttpsError('failed-precondition', 'Configured unavailable times are invalid.')
+  }
+  const travelBufferMinutes = value.travelBufferMinutes ?? 120
+  if (!Number.isInteger(travelBufferMinutes) || travelBufferMinutes < 120 || travelBufferMinutes > 1440) {
+    throw new HttpsError('failed-precondition', 'Configured travel buffer must be at least 120 minutes.')
+  }
   if (value.isBookingOpen !== undefined && typeof value.isBookingOpen !== 'boolean') {
     throw new HttpsError('failed-precondition', 'The booking request setting is invalid.')
   }
@@ -146,7 +158,9 @@ function parseSettings(value: Data | undefined): BusinessSettings {
     isBookingOpen: value.isBookingOpen !== false,
     businessHours,
     unavailableDates,
+    unavailableTimes,
     serviceAreas: parseServiceAreas(value.serviceAreas),
+    travelBufferMinutes,
   }
 }
 
@@ -358,6 +372,7 @@ export const createBookingRequest = onCall({ region: 'asia-south1' }, async (req
         settings.businessHours,
         settings.unavailableDates,
         durationMinutesSnapshot,
+        settings.unavailableTimes.includes(`${appointmentDate}T${preferredTime}`) ? [preferredTime] : [],
       )
       const now = Timestamp.now()
 
@@ -490,6 +505,7 @@ export const updateBookingStatus = onCall({ region: 'asia-south1' }, async (requ
           settings.businessHours,
           settings.unavailableDates,
           booking.durationMinutesSnapshot == null ? null : parseDuration(booking.durationMinutesSnapshot),
+          settings.unavailableTimes.includes(`${confirmedDate}T${confirmedTime}`) ? [confirmedTime as string] : [],
         )
         if (areaNeedsReview && !manualAreaReviewed) {
           throw new HttpsError('failed-precondition', 'Review the home-visit area manually before confirming this request.')
@@ -559,7 +575,7 @@ export const updateBookingStatus = onCall({ region: 'asia-south1' }, async (requ
         } catch (error) {
           throw new HttpsError('failed-precondition', getErrorMessage(error))
         }
-        if (Object.values(reservationEntries).some((existing) => reservationsConflict(candidate, existing))) {
+        if (Object.values(reservationEntries).some((existing) => reservationsConflict(candidate, existing, 0, 0, settings?.travelBufferMinutes ?? 120))) {
           throw new HttpsError('already-exists', 'This time overlaps an already confirmed home visit.')
         }
         reservationEntries[bookingId] = candidate
@@ -602,6 +618,7 @@ export const updateBookingStatus = onCall({ region: 'asia-south1' }, async (requ
           settings?.businessHours ?? {},
           settings?.unavailableDates ?? [],
           booking.durationMinutesSnapshot == null ? null : parseDuration(booking.durationMinutesSnapshot),
+          settings?.unavailableTimes.includes(`${confirmedDate}T${confirmedTime}`) ? [confirmedTime] : [],
         )) {
           update.scheduleReviewReviewedBy = adminUid
           update.scheduleReviewReviewedAt = Timestamp.now()

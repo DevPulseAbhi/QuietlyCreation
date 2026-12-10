@@ -86,6 +86,7 @@ function bookingPayload(bookingId: string, date: string, preferredTime = '10:00'
     bookingId,
     requestToken: `test-request-${bookingId}`,
     serviceId: 'nail-art',
+    paymentMethod: 'pay_after_service',
     customerName: 'Customer Example',
     customerPhone: '8194018002',
     appointmentDate: date,
@@ -159,6 +160,19 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     })
+    await adminDb.collection('services').doc('draft-service').set({
+      categoryId: 'beauty-services',
+      categoryName: 'Beauty Services',
+      name: 'Draft service',
+      description: 'Not published for booking.',
+      durationMinutes: 60,
+      price: { amount: 1000, currency: 'INR' },
+      coverImageURL: null,
+      isPublished: false,
+      sortOrder: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
     await adminDb.collection('settings').doc('public').set({
       isPublished: true,
       displayName: 'Quietly Creation',
@@ -169,6 +183,8 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
       availableTimes: [],
       unavailableDates: [],
       serviceAreas: [{ locality: 'More Khurd', city: 'Meerut', pincodes: ['250404'] }],
+      unavailableTimes: [],
+      travelBufferMinutes: 120,
       isBookingOpen: true,
       updatedAt: new Date(),
     })
@@ -185,6 +201,32 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
     const wrongMethod = await invoke(createBookingHandler, customerToken, {}, 'GET')
     expect(wrongMethod.statusCode).toBe(405)
 
+    const invalidService = await invoke(createBookingHandler, customerToken, {
+      ...bookingPayload('iiiiiiiiiiiiiiiiiiii', futureDate(4)),
+      serviceId: 'missing-service',
+    })
+    expect(invalidService.statusCode).toBe(409)
+    const unpublishedService = await invoke(createBookingHandler, customerToken, {
+      ...bookingPayload('llllllllllllllllllll', futureDate(4)),
+      serviceId: 'draft-service',
+    })
+    expect(unpublishedService.statusCode).toBe(409)
+    const missingAddress = await invoke(createBookingHandler, customerToken, {
+      ...bookingPayload('jjjjjjjjjjjjjjjjjjjj', futureDate(4)),
+      homeVisitAddress: null,
+    })
+    expect(missingAddress.statusCode).toBe(400)
+    const invalidDate = await invoke(createBookingHandler, customerToken, {
+      ...bookingPayload('kkkkkkkkkkkkkkkkkkkk', futureDate(4)),
+      appointmentDate: '2030-02-30',
+    })
+    expect(invalidDate.statusCode).toBe(400)
+    const invalidTime = await invoke(createBookingHandler, customerToken, {
+      ...bookingPayload('mmmmmmmmmmmmmmmmmmmm', futureDate(4)),
+      preferredTime: '25:90',
+    })
+    expect(invalidTime.statusCode).toBe(400)
+
     const date = futureDate(5)
     const first = bookingPayload('aaaaaaaaaaaaaaaaaaaa', date)
     const created = await invoke(createBookingHandler, customerToken, first)
@@ -194,8 +236,18 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
       priceSnapshot: { amount: 1500, currency: 'INR' },
       idempotent: false,
     })
+    const savedBooking = (await adminDb.collection('bookings').doc(first.bookingId).get()).data()
+    expect(savedBooking).toMatchObject({
+      paymentMethod: 'pay_after_service',
+      paymentStatus: 'unpaid',
+    })
     const repeated = await invoke(createBookingHandler, customerToken, first)
     expect(responseBody(repeated).idempotent).toBe(true)
+    const changedDuplicate = await invoke(createBookingHandler, customerToken, {
+      ...first,
+      customerName: 'Changed Name',
+    })
+    expect(changedDuplicate.statusCode).toBe(409)
     expect((await adminDb.collection('bookings').doc(first.bookingId).get()).data()?.status).toBe('pending')
 
     const customerAdminAction = await invoke(statusBookingHandler, customerToken, {
@@ -205,6 +257,7 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
       confirmedTime: '10:00',
     })
     expect(customerAdminAction.statusCode).toBe(403)
+    expect((await invoke(statusBookingHandler, null, { bookingId: first.bookingId, action: 'reject', reason: 'No access' })).statusCode).toBe(401)
 
     const confirmed = await invoke(statusBookingHandler, adminToken, {
       bookingId: first.bookingId,
@@ -329,6 +382,16 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
       method: 'UPI',
     })
     expect(payment.statusCode).toBe(200)
+    expect((await invoke(paymentBookingHandler, adminToken, {
+      bookingId: first.bookingId,
+      action: 'record_payment',
+      amount: 1,
+      method: 'Cash',
+    })).statusCode).toBe(409)
+    expect((await invoke(paymentBookingHandler, customerToken, {
+      bookingId: first.bookingId,
+      action: 'record_refund',
+    })).statusCode).toBe(403)
     expect((await adminDb.collection('bookings').doc(first.bookingId).get()).data()?.paymentStatus).toBe('paid')
     const refund = await invoke(paymentBookingHandler, adminToken, {
       bookingId: first.bookingId,
@@ -336,5 +399,5 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
     })
     expect(refund.statusCode).toBe(200)
     expect((await adminDb.collection('bookings').doc(first.bookingId).get()).data()?.paymentStatus).toBe('refunded')
-  })
+  }, 30000)
 })

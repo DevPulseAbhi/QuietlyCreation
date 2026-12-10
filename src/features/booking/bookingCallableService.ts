@@ -4,6 +4,7 @@ import {
   getFirebaseErrorCode,
   toFirebaseServiceError,
 } from '../../lib/firebaseErrors'
+import type { BookingPaymentMethod } from './types'
 
 export type BookingAction = 'confirm' | 'reject' | 'cancel' | 'in_progress' | 'complete'
 
@@ -85,6 +86,7 @@ export type CreateBookingRequest = {
   bookingId: string
   requestToken: string
   serviceId: string
+  paymentMethod: BookingPaymentMethod
   customerName: string
   customerPhone: string
   appointmentDate: string

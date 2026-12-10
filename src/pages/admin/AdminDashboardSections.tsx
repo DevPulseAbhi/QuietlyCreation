@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { getBlob, ref } from 'firebase/storage'
 import { Check, Clock3, Home, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { Button } from '../../components/common/Button'
 import { useAdminResource } from '../../hooks/useAdminResource'
@@ -31,8 +32,42 @@ import {
 } from '../../features/services/serviceManagementService'
 import type { ServiceInput } from '../../features/services/serviceSchema'
 import { formatServicePrice } from '../../features/services/formatServicePrice'
+import { firebaseStorage } from '../../lib/firebase'
 
 const inputClassName = 'w-full rounded-xl border border-espresso/15 bg-soft-white px-4 py-3 text-sm text-espresso outline-none transition placeholder:text-espresso/40 focus:border-muted-rose focus:ring-2 focus:ring-muted-rose/20'
+
+function AdminBookingReferenceImage({ path }: { path: string }) {
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    if (!firebaseStorage || !/^booking-references\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]{20}\/reference$/.test(path)) {
+      setError(true)
+      return
+    }
+    let active = true
+    let objectUrl: string | null = null
+    void getBlob(ref(firebaseStorage, path)).then((blob) => {
+      if (!active) return
+      objectUrl = URL.createObjectURL(blob)
+      setImageUrl(objectUrl)
+    }).catch(() => {
+      if (active) setError(true)
+    })
+    return () => {
+      active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [path])
+
+  if (error) {
+    return <p className="mt-4 text-xs text-espresso/55">Reference image is unavailable to load.</p>
+  }
+  if (!imageUrl) {
+    return <p role="status" className="mt-4 text-xs text-espresso/55">Loading customer reference image…</p>
+  }
+  return <img src={imageUrl} alt="Customer booking reference" className="mt-4 max-h-72 max-w-full rounded-xl border border-espresso/10 object-contain" />
+}
 
 const bookingStatusStyle: Record<AdminBooking['status'], string> = {
   pending: 'bg-amber-100 text-amber-900',
@@ -509,6 +544,7 @@ export function AdminBookings() {
                   </p>
                 ) : null}
                 {booking.specialInstructions ? <p className="mt-4 text-sm leading-6 text-espresso/70"><strong>Instructions:</strong> {booking.specialInstructions}</p> : null}
+                {booking.referenceImagePath ? <AdminBookingReferenceImage path={booking.referenceImagePath} /> : null}
                 {booking.cancellationRequest?.status === 'requested' ? (
                   <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">
                     <strong>Customer cancellation request:</strong> {booking.cancellationRequest.reason}
@@ -996,10 +1032,13 @@ export function AdminSettings() {
     businessHours: {},
     availableTimes: [],
     unavailableDates: [],
+    unavailableTimes: [],
+    travelBufferMinutes: 120,
     serviceAreas: [],
     isBookingOpen: true,
   })
   const [unavailableDatesText, setUnavailableDatesText] = useState('')
+  const [unavailableTimesText, setUnavailableTimesText] = useState('')
   const [serviceAreaText, setServiceAreaText] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -1009,6 +1048,7 @@ export function AdminSettings() {
     if (resource.data) {
       setForm(resource.data)
       setUnavailableDatesText(resource.data.unavailableDates.join(', '))
+      setUnavailableTimesText(resource.data.unavailableTimes.join(', '))
       setServiceAreaText(resource.data.serviceAreas
         .map((area) => `${area.locality} | ${area.city} | ${area.pincodes.join(', ')}`)
         .join('\n'))
@@ -1024,6 +1064,7 @@ export function AdminSettings() {
       await saveBusinessSettings({
         ...form,
         unavailableDates: unavailableDatesText.split(',').map((date) => date.trim()).filter(Boolean),
+        unavailableTimes: unavailableTimesText.split(',').map((time) => time.trim()).filter(Boolean),
         serviceAreas: parseServiceAreaLines(serviceAreaText),
       })
       setNotice('Business settings saved and published.')
@@ -1075,6 +1116,16 @@ export function AdminSettings() {
             <label htmlFor="unavailable-dates" className="text-xs font-semibold">Unavailable dates (comma-separated YYYY-MM-DD)</label>
             <input id="unavailable-dates" value={unavailableDatesText} onChange={(event) => setUnavailableDatesText(event.currentTarget.value)} className={`${inputClassName} mt-2`} placeholder="Add dates off; leave blank if none are configured" />
           </div>
+
+          <div className="mt-7 grid gap-4 sm:grid-cols-2">
+            <label htmlFor="unavailable-times" className="text-xs font-semibold">Blocked date and time preferences (comma-separated YYYY-MM-DDTHH:MM)
+              <input id="unavailable-times" value={unavailableTimesText} onChange={(event) => setUnavailableTimesText(event.currentTarget.value)} className={`${inputClassName} mt-2`} placeholder="2030-01-05T12:00, 2030-01-05T15:30" />
+            </label>
+            <label className="text-xs font-semibold">Minimum gap between home visits (minutes)
+              <input type="number" min={120} max={1440} step={1} value={form.travelBufferMinutes} onChange={(event) => setForm({ ...form, travelBufferMinutes: Number(event.currentTarget.value) })} className={`${inputClassName} mt-2`} />
+            </label>
+          </div>
+          <p className="mt-2 text-xs leading-5 text-espresso/55">The 120-minute minimum includes a 90-minute travel allowance and a 30-minute contingency. Increase it when needed; this does not calculate route feasibility.</p>
 
           <div className="mt-7">
             <label htmlFor="service-areas" className="text-xs font-semibold">Serviceable localities and pincodes (one per line)</label>

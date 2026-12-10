@@ -1,6 +1,6 @@
 import { renderToString } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../../contexts/AuthContext'
 import { BookingReview } from '../../components/booking/BookingReview'
 import { createEmptyBookingDraft } from '../../features/booking/types'
@@ -37,10 +37,17 @@ describe('customer booking page service menu', () => {
       <BookingReview
         draft={createEmptyBookingDraft(service.id)}
         service={service}
+        onPaymentMethodChange={vi.fn()}
       />,
     )
 
     expect(markup).toContain('Nail Art')
     expect(markup).toContain('₹1,500')
+    expect(markup).toContain('Pay Now')
+    expect(markup).toContain('Coming Soon')
+    expect(markup).toContain('Pay After Service')
+    expect(markup).toMatch(/type="radio"[^>]*checked=""[^>]*value="pay_after_service"/)
+    expect(markup).toMatch(/type="radio"[^>]*disabled=""/)
+    expect(markup).toContain('grid gap-3 sm:grid-cols-2')
   })
 })

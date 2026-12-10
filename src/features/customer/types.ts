@@ -13,7 +13,7 @@ export type CustomerProfile = {
 
 export type CustomerBookingStatus = 'pending' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'rejected'
 export type CustomerBookingPaymentStatus = 'unpaid' | 'paid' | 'refunded'
-export type CustomerBookingPaymentMethod = 'UPI' | 'Cash'
+export type CustomerBookingPaymentMethod = 'pay_after_service' | 'UPI' | 'Cash'
 export type CustomerBookingStatusHistoryEntry = {
   status: CustomerBookingStatus
   changedAt: string | null

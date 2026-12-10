@@ -79,6 +79,19 @@ export function createApiHandler(
         return
       }
 
+      const message = error instanceof Error ? error.message : ''
+      if (message.includes('FIREBASE_SERVICE_ACCOUNT_JSON')
+        || message.includes('FIREBASE_PROJECT_ID does not match')) {
+        console.error(`[api:${routeName}] Firebase Admin configuration error`, error)
+        response.status(503).json({
+          error: {
+            code: 'failed-precondition',
+            message: 'Booking API Firebase Admin credentials are missing or point to a different Firebase project. Configure FIREBASE_SERVICE_ACCOUNT_JSON and matching FIREBASE_PROJECT_ID on the server, then restart or redeploy.',
+          },
+        })
+        return
+      }
+
       console.error(`[api:${routeName}] Request failed`, error)
       response.status(500).json({
         error: { code: 'internal', message: 'The request could not be completed. Please try again later.' },

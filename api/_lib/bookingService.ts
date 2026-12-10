@@ -34,7 +34,9 @@ type BusinessSettings = {
   isBookingOpen: boolean
   businessHours: Record<string, string>
   unavailableDates: string[]
+  unavailableTimes: string[]
   serviceAreas: HomeVisitServiceArea[]
+  travelBufferMinutes: number
 }
 
 function objectValue(value: unknown, label: string): Record<string, unknown> {
@@ -112,7 +114,7 @@ function parseServiceAreas(value: unknown): HomeVisitServiceArea[] {
 
 function parseSettings(value: Data | undefined): BusinessSettings {
   if (!value) {
-    return { isBookingOpen: true, businessHours: {}, unavailableDates: [], serviceAreas: [] }
+    return { isBookingOpen: true, businessHours: {}, unavailableDates: [], unavailableTimes: [], serviceAreas: [], travelBufferMinutes: 120 }
   }
   const rawHours = value.businessHours ?? {}
   if (typeof rawHours !== 'object' || rawHours === null || Array.isArray(rawHours)) {
@@ -131,6 +133,15 @@ function parseSettings(value: Data | undefined): BusinessSettings {
     || unavailableDates.some((date) => typeof date !== 'string' || !isValidDateKey(date))) {
     throw new ApiError(412, 'failed-precondition', 'Configured unavailable dates are invalid.')
   }
+  const unavailableTimes = value.unavailableTimes ?? []
+  if (!Array.isArray(unavailableTimes) || unavailableTimes.some((time) => typeof time !== 'string' || !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(time)
+    || !isValidDateKey(time.slice(0, 10)) || !isValidTimeKey(time.slice(11)))) {
+    throw new ApiError(412, 'failed-precondition', 'Configured unavailable times are invalid.')
+  }
+  const travelBufferMinutes = value.travelBufferMinutes ?? 120
+  if (!Number.isInteger(travelBufferMinutes) || travelBufferMinutes < 120 || travelBufferMinutes > 1440) {
+    throw new ApiError(412, 'failed-precondition', 'Configured travel buffer must be at least 120 minutes.')
+  }
   if (value.isBookingOpen !== undefined && typeof value.isBookingOpen !== 'boolean') {
     throw new ApiError(412, 'failed-precondition', 'The booking request setting is invalid.')
   }
@@ -138,7 +149,9 @@ function parseSettings(value: Data | undefined): BusinessSettings {
     isBookingOpen: value.isBookingOpen !== false,
     businessHours,
     unavailableDates: unavailableDates as string[],
+    unavailableTimes: unavailableTimes as string[],
     serviceAreas: parseServiceAreas(value.serviceAreas),
+    travelBufferMinutes,
   }
 }
 
@@ -200,6 +213,7 @@ function bookingRequestFingerprint(input: {
   homeVisitAddress: HomeVisitAddress
   specialInstructions: string
   referenceImagePath: string | null
+  paymentMethod: 'pay_after_service'
 }) {
   return createHash('sha256').update(JSON.stringify(input)).digest('hex')
 }
@@ -257,9 +271,9 @@ export async function createBookingRequest(db: Firestore, user: DecodedIdToken, 
   requireKeys(
     data,
     ['bookingId', 'requestToken', 'serviceId', 'customerName', 'customerPhone',
-      'appointmentDate', 'preferredTime', 'homeVisitAddress', 'specialInstructions', 'referenceImagePath'],
+      'appointmentDate', 'preferredTime', 'homeVisitAddress', 'specialInstructions', 'referenceImagePath', 'paymentMethod'],
     ['bookingId', 'requestToken', 'serviceId', 'customerName', 'customerPhone',
-      'appointmentDate', 'preferredTime', 'homeVisitAddress', 'specialInstructions', 'referenceImagePath'],
+      'appointmentDate', 'preferredTime', 'homeVisitAddress', 'specialInstructions', 'referenceImagePath', 'paymentMethod'],
     'Booking request',
   )
 
@@ -274,6 +288,10 @@ export async function createBookingRequest(db: Firestore, user: DecodedIdToken, 
   }
   const appointmentDate = stringField(data, 'appointmentDate', 10, 10)
   const preferredTime = stringField(data, 'preferredTime', 5, 5)
+  if (data.paymentMethod !== 'pay_after_service') {
+    throw new ApiError(400, 'invalid-argument', 'Choose a supported payment method.')
+  }
+  const paymentMethod = data.paymentMethod
   requireFuturePreference(appointmentDate, preferredTime)
   const address = parseAddress(data.homeVisitAddress)
   const specialInstructions = stringField(data, 'specialInstructions', 500, 0)
@@ -298,6 +316,7 @@ export async function createBookingRequest(db: Firestore, user: DecodedIdToken, 
     homeVisitAddress: address,
     specialInstructions,
     referenceImagePath: referenceImagePath as string | null,
+    paymentMethod,
   })
 
   return db.runTransaction(async (transaction) => {
@@ -358,6 +377,7 @@ export async function createBookingRequest(db: Firestore, user: DecodedIdToken, 
       settings.businessHours,
       settings.unavailableDates,
       durationMinutesSnapshot,
+      settings.unavailableTimes.includes(`${appointmentDate}T${preferredTime}`) ? [preferredTime] : [],
     )
     const now = Timestamp.now()
 
@@ -387,7 +407,7 @@ export async function createBookingRequest(db: Firestore, user: DecodedIdToken, 
       scheduleReviewRequired,
       paymentStatus: 'unpaid',
       paymentAmount: null,
-      paymentMethod: null,
+      paymentMethod,
       paymentReference: null,
       paymentRecordId: null,
       paymentRecordedAt: null,
@@ -487,6 +507,7 @@ export async function updateBookingStatus(db: Firestore, user: DecodedIdToken, v
         settings.businessHours,
         settings.unavailableDates,
         booking.durationMinutesSnapshot == null ? null : parseDuration(booking.durationMinutesSnapshot),
+        settings.unavailableTimes.includes(`${confirmedDate}T${confirmedTime}`) ? [confirmedTime as string] : [],
       )
       if (areaNeedsReview && !manualAreaReviewed) {
         throw new ApiError(409, 'failed-precondition', 'Review the home-visit area manually before confirming this request.')
@@ -535,7 +556,7 @@ export async function updateBookingStatus(db: Firestore, user: DecodedIdToken, v
 
       for (const [date, entries] of reservationsByDate) {
         const offset = dateOffset(date, lockDate)
-        if (Object.values(entries).some((existing) => reservationsConflict(candidate as BookingReservation, existing, 0, offset))) {
+        if (Object.values(entries).some((existing) => reservationsConflict(candidate as BookingReservation, existing, 0, offset, settings?.travelBufferMinutes ?? 120))) {
           throw new ApiError(409, 'already-exists', 'This time conflicts with a confirmed home visit or its 120-minute travel buffer.')
         }
       }
@@ -568,7 +589,7 @@ export async function updateBookingStatus(db: Firestore, user: DecodedIdToken, v
           throw new ApiError(409, 'failed-precondition', 'A legacy confirmed booking has no valid time; review it before confirming another visit.')
         }
         const legacyReservation = makeReservation(legacy.id, startTime ?? '00:00', duration)
-        if (reservationsConflict(candidate, legacyReservation, 0, dateOffset(date, lockDate))) {
+        if (reservationsConflict(candidate, legacyReservation, 0, dateOffset(date, lockDate), settings?.travelBufferMinutes ?? 120)) {
           throw new ApiError(409, 'already-exists', 'A legacy booking conflicts with this visit or its 120-minute travel buffer.')
         }
       }
@@ -583,6 +604,7 @@ export async function updateBookingStatus(db: Firestore, user: DecodedIdToken, v
               makeReservation(legacyBookingId, '00:00', null),
               0,
               dateOffset(date, lockDate),
+              settings?.travelBufferMinutes ?? 120,
             )) {
               throw new ApiError(409, 'already-exists', 'A legacy booking slot conflicts with this visit.')
             }
@@ -639,6 +661,7 @@ export async function updateBookingStatus(db: Firestore, user: DecodedIdToken, v
         settings?.businessHours ?? {},
         settings?.unavailableDates ?? [],
         booking.durationMinutesSnapshot == null ? null : parseDuration(booking.durationMinutesSnapshot),
+        settings?.unavailableTimes.includes(`${confirmedDate}T${confirmedTime}`) ? [confirmedTime as string] : [],
       )) {
         update.scheduleReviewReviewedBy = user.uid
         update.scheduleReviewReviewedAt = Timestamp.now()

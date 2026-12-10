@@ -190,7 +190,7 @@ function toCustomerBooking(id: string, fields: DocumentFields): CustomerBooking 
   }
   const paymentMethod = fields.paymentMethod
   if (paymentMethod !== undefined && paymentMethod !== null
-    && paymentMethod !== 'UPI' && paymentMethod !== 'Cash') {
+    && paymentMethod !== 'pay_after_service' && paymentMethod !== 'UPI' && paymentMethod !== 'Cash') {
     throw new FirebaseServiceError('A booking has an unsupported payment method.')
   }
   const paymentAmount = fields.paymentAmount
@@ -461,6 +461,8 @@ export type PublicBusinessSettings = {
   businessHours: Record<string, string>
   availableTimes: string[]
   unavailableDates: string[]
+  unavailableTimes: string[]
+  travelBufferMinutes: number
   serviceAreas: HomeVisitServiceArea[]
   isBookingOpen: boolean
 }
@@ -486,6 +488,12 @@ function parsePublicSettings(fields: DocumentFields): PublicBusinessSettings | n
     || unavailableDates.some((date) => typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
     throw new FirebaseServiceError('Public business settings contain invalid unavailable dates.')
   }
+  const unavailableTimes = fields.unavailableTimes ?? []
+  if (!Array.isArray(unavailableTimes)
+    || unavailableTimes.some((time) => typeof time !== 'string'
+      || !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(time))) {
+    throw new FirebaseServiceError('Public business settings contain invalid unavailable times.')
+  }
   const serviceAreasValue = fields.serviceAreas ?? []
   if (!Array.isArray(serviceAreasValue)) {
     throw new FirebaseServiceError('Public business settings contain invalid service areas.')
@@ -510,6 +518,10 @@ function parsePublicSettings(fields: DocumentFields): PublicBusinessSettings | n
     businessHours: normalizedHours,
     availableTimes,
     unavailableDates,
+    unavailableTimes,
+    travelBufferMinutes: typeof fields.travelBufferMinutes === 'number'
+      ? fields.travelBufferMinutes
+      : 120,
     serviceAreas,
     isBookingOpen: fields.isBookingOpen !== false,
   }

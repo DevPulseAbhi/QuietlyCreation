@@ -24,9 +24,14 @@ npm test
 npm run dev
 ```
 
-`npm run dev` starts only the Vite frontend. For local full-stack testing of the
-Vercel API routes, link the project, pull its environment variables, and run
-`npx vercel dev`; do not run the Vite-only command for API submission tests.
+`npm run dev` starts the frontend and local `/api/bookings/*` handlers. For
+Docker, create `.env.docker` (ignored by Git) with `FIREBASE_PROJECT_ID` and
+`FIREBASE_SERVICE_ACCOUNT_JSON` for the same project as `.env.local`, then run
+`docker compose up --build`. The API uses Firebase Admin directly, so the
+service account must be a private server-side variable and must never use a
+`VITE_` prefix. Firebase Authentication, Firestore, and the API do not require
+Blaze or Cloud Functions. Optional Storage uploads remain subject to Firebase's
+separate plan requirements.
 
 ## Customer account UI
 

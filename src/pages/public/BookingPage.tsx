@@ -581,7 +581,11 @@ export function BookingPage() {
 
             {step === 5 ? (
               <StepPanel title={stepTitle} description={stepDescription}>
-                <BookingReview draft={draft} service={selectedService} />
+                <BookingReview
+                  draft={draft}
+                  service={selectedService}
+                  onPaymentMethodChange={(paymentMethod) => updateField('paymentMethod', paymentMethod)}
+                />
                 {settingsLoading ? (
                   <p role="status" className="mt-5 rounded-xl bg-ivory px-4 py-3 text-sm leading-6 text-espresso/70">
                     Checking published business settings before submission…

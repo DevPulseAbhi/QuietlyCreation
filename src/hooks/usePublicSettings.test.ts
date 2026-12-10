@@ -10,6 +10,8 @@ const publishedSettings: PublicBusinessSettings = {
   businessHours: {},
   availableTimes: [],
   unavailableDates: [],
+  unavailableTimes: [],
+  travelBufferMinutes: 120,
   serviceAreas: [],
   isBookingOpen: true,
 }

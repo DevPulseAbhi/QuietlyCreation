@@ -123,7 +123,7 @@ export function CustomerBookingCard({ booking, onRequestCancellation }: Customer
           ) : null}
           <div><dt className="text-espresso/50">Payment</dt><dd className="mt-1 font-medium text-espresso">
             {booking.paymentStatus === 'unpaid'
-              ? 'Unpaid'
+              ? `Unpaid${booking.paymentMethod === 'pay_after_service' ? ' · Pay after service' : ''}`
               : `${booking.paymentStatus} · ${booking.paymentMethod ?? 'method not recorded'}${booking.paymentAmount === null ? '' : ` · ₹${booking.paymentAmount.toLocaleString('en-IN')}`}`}
           </dd></div>
           {booking.rejectionReason ? <div className="sm:col-span-2"><dt className="text-espresso/50">Reason</dt><dd className="mt-1 font-medium text-espresso">{booking.rejectionReason}</dd></div> : null}

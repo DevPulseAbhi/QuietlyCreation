@@ -21,13 +21,17 @@ export function validateBookingStep(
   if (step === 1) {
     if (!draft.appointmentDate) {
       errors.appointmentDate = 'Choose a preferred date.'
+    } else if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.appointmentDate)
+      || Number.isNaN(Date.parse(`${draft.appointmentDate}T00:00:00.000Z`))
+      || new Date(`${draft.appointmentDate}T00:00:00.000Z`).toISOString().slice(0, 10) !== draft.appointmentDate) {
+      errors.appointmentDate = 'Choose a valid calendar date.'
     } else if (draft.appointmentDate < today) {
       errors.appointmentDate = 'Past dates cannot be selected.'
     }
   }
 
-  if (step === 2 && !draft.preferredTime) {
-    errors.preferredTime = 'Choose a preferred time. This is not a confirmed slot.'
+  if (step === 2 && !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.preferredTime)) {
+    errors.preferredTime = 'Choose a valid preferred time. This is not a confirmed slot.'
   }
 
   if (step === 3) {

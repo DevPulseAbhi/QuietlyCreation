@@ -1,11 +1,12 @@
 import { CalendarDays, Clock3, Home, Image as ImageIcon, UserRound } from 'lucide-react'
-import type { BookingDraft } from '../../features/booking/types'
+import type { BookingDraft, BookingPaymentMethod } from '../../features/booking/types'
 import type { ServiceCatalogItem } from '../../features/services/types'
 import { formatServicePrice } from '../../features/services/formatServicePrice'
 
 type BookingReviewProps = {
   draft: BookingDraft
   service?: ServiceCatalogItem
+  onPaymentMethodChange: (method: BookingPaymentMethod) => void
 }
 
 function formatDate(value: string) {
@@ -21,7 +22,7 @@ function formatDate(value: string) {
   })
 }
 
-export function BookingReview({ draft, service }: BookingReviewProps) {
+export function BookingReview({ draft, service, onPaymentMethodChange }: BookingReviewProps) {
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border border-muted-rose/20 bg-ivory/70 p-5">
@@ -72,6 +73,51 @@ export function BookingReview({ draft, service }: BookingReviewProps) {
             .filter(Boolean)
             .join('\n')}
         </address>
+      </section>
+
+      <section aria-labelledby="review-payment-heading" className="rounded-2xl border border-espresso/10 bg-soft-white p-5 sm:p-6">
+        <h3 id="review-payment-heading" className="font-semibold text-espresso">Payment method</h3>
+        <fieldset className="mt-4">
+          <legend className="sr-only">Choose a payment method</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex min-h-24 cursor-not-allowed items-start gap-3 rounded-xl border border-espresso/10 bg-ivory/50 p-4 opacity-65">
+              <input
+                type="radio"
+                name="paymentMethod"
+                value="pay_now"
+                disabled
+                className="mt-1 accent-muted-rose"
+              />
+              <span>
+                <span className="flex flex-wrap items-center gap-2 font-semibold text-espresso">
+                  Pay Now
+                  <span className="rounded-full bg-espresso/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-espresso/60">
+                    Coming Soon
+                  </span>
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-espresso/60">Online payment is not available yet.</span>
+              </span>
+            </label>
+            <label className={`flex min-h-24 cursor-pointer items-start gap-3 rounded-xl border p-4 transition focus-within:ring-2 focus-within:ring-muted-rose/30 ${
+              draft.paymentMethod === 'pay_after_service'
+                ? 'border-muted-rose bg-ivory/70'
+                : 'border-espresso/15 bg-soft-white hover:border-muted-rose/60'
+            }`}>
+              <input
+                type="radio"
+                name="paymentMethod"
+                value="pay_after_service"
+                checked={draft.paymentMethod === 'pay_after_service'}
+                onChange={() => onPaymentMethodChange('pay_after_service')}
+                className="mt-1 accent-muted-rose"
+              />
+              <span>
+                <span className="font-semibold text-espresso">Pay After Service</span>
+                <span className="mt-1 block text-xs leading-5 text-espresso/60">Payment is recorded after your service.</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
       </section>
 
       <section aria-labelledby="review-customer-heading" className="rounded-2xl border border-espresso/10 bg-soft-white p-5 sm:p-6">

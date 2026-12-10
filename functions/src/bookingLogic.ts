@@ -29,7 +29,7 @@ export type BookingReservation = {
   exclusiveDay: boolean
 }
 
-export const HOME_VISIT_BUFFER_MINUTES = 120
+export const MINIMUM_HOME_VISIT_BUFFER_MINUTES = 120
 
 const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
@@ -86,8 +86,9 @@ export function isWithinConfiguredHours(
   businessHours: Record<string, string>,
   unavailableDates: string[],
   durationMinutes: number | null = null,
+  unavailableTimes: string[] = [],
 ) {
-  if (!isValidDateKey(date) || !isValidTimeKey(time) || unavailableDates.includes(date)) {
+  if (!isValidDateKey(date) || !isValidTimeKey(time) || unavailableDates.includes(date) || unavailableTimes.includes(time)) {
     return false
   }
 
@@ -141,6 +142,7 @@ export function reservationsConflict(
   right: BookingReservation,
   leftDayOffset = 0,
   rightDayOffset = 0,
+  bufferMinutes = MINIMUM_HOME_VISIT_BUFFER_MINUTES,
 ) {
   if (left.bookingId === right.bookingId) {
     return false
@@ -152,8 +154,8 @@ export function reservationsConflict(
   const leftEnd = left.endMinute + leftDayOffset * 1440
   const rightStart = right.startMinute + rightDayOffset * 1440
   const rightEnd = right.endMinute + rightDayOffset * 1440
-  return leftStart < rightEnd + HOME_VISIT_BUFFER_MINUTES
-    && rightStart < leftEnd + HOME_VISIT_BUFFER_MINUTES
+  return leftStart < rightEnd + bufferMinutes
+    && rightStart < leftEnd + bufferMinutes
 }
 
 export function assertBookingTransition(current: BookingStatus, action: BookingAction) {

@@ -68,3 +68,13 @@ describe('home-visit address validation', () => {
     expect(errors).toEqual({})
   })
 })
+
+describe('preferred date and time validation', () => {
+  it('rejects impossible calendar dates and invalid 24-hour times', () => {
+    const draft = createEmptyBookingDraft(bookingServices[0].id)
+    draft.appointmentDate = '2030-02-30'
+    draft.preferredTime = '25:90'
+    expect(validateBookingStep(1, draft, bookingServices, '2030-01-01').appointmentDate).toBeDefined()
+    expect(validateBookingStep(2, draft, bookingServices, '2030-01-01').preferredTime).toBeDefined()
+  })
+})

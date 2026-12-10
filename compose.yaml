@@ -1,14 +1,22 @@
-services:
+﻿services:
   app:
     build:
       context: .
       dockerfile: Dockerfile
     ports:
       - "5173:5173"
+    env_file:
+      - path: .env.docker
+        required: false
     volumes:
       - .:/app
       - /app/node_modules
       - /app/functions/node_modules
+      - ./secrets/firebase-admin.json:/run/secrets/firebase-admin.json:ro
     environment:
       CHOKIDAR_USEPOLLING: "true"
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-quietly-creation}
+      FIREBASE_AUTH_EMULATOR_HOST: ${FIREBASE_AUTH_EMULATOR_HOST:-}
+      FIRESTORE_EMULATOR_HOST: ${FIRESTORE_EMULATOR_HOST:-}
+      FIREBASE_SERVICE_ACCOUNT_PATH: /run/secrets/firebase-admin.json
     command: npm run dev -- --host 0.0.0.0

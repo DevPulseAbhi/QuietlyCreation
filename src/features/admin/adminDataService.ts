@@ -51,6 +51,8 @@ export type BusinessSettings = {
   businessHours: Record<string, string>
   availableTimes: string[]
   unavailableDates: string[]
+  unavailableTimes: string[]
+  travelBufferMinutes: number
   serviceAreas: HomeVisitServiceArea[]
   isBookingOpen: boolean
 }
@@ -200,7 +202,8 @@ function parseAdminBooking(id: string, fields: DocumentData): AdminBooking {
     throw new FirebaseServiceError(`Booking ${id} has an invalid payment amount.`)
   }
   const paymentMethod = fields.paymentMethod
-  if (paymentMethod !== undefined && paymentMethod !== null && paymentMethod !== 'UPI' && paymentMethod !== 'Cash') {
+  if (paymentMethod !== undefined && paymentMethod !== null
+    && paymentMethod !== 'pay_after_service' && paymentMethod !== 'UPI' && paymentMethod !== 'Cash') {
     throw new FirebaseServiceError(`Booking ${id} has an invalid payment method.`)
   }
   const durationMinutesSnapshot = fields.durationMinutesSnapshot
@@ -328,6 +331,14 @@ function parseSettings(fields: DocumentData, privateFields: DocumentData = {}): 
     businessHours,
     availableTimes,
     unavailableDates,
+    unavailableTimes: Array.isArray(fields.unavailableTimes)
+      ? fields.unavailableTimes.filter((time): time is string => typeof time === 'string'
+        && /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(time)
+        && isValidDateKey(time.slice(0, 10)))
+      : [],
+    travelBufferMinutes: typeof fields.travelBufferMinutes === 'number'
+      ? fields.travelBufferMinutes
+      : 120,
     serviceAreas: parseServiceAreas(fields.serviceAreas),
     isBookingOpen: fields.isBookingOpen !== false,
   }
@@ -466,6 +477,15 @@ export async function saveBusinessSettings(settings: BusinessSettings) {
   if (unavailableDates.some((date) => !isValidDateKey(date))) {
     throw new FirebaseServiceError('Enter unavailable dates using YYYY-MM-DD format.')
   }
+  const unavailableTimes = [...new Set(settings.unavailableTimes)]
+  if (unavailableTimes.some((time) => !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(time)
+    || !isValidDateKey(time.slice(0, 10)))) {
+    throw new FirebaseServiceError('Blocked date and time entries must use YYYY-MM-DDTHH:MM format.')
+  }
+  if (!Number.isInteger(settings.travelBufferMinutes) || settings.travelBufferMinutes < 120
+    || settings.travelBufferMinutes > 1440) {
+    throw new FirebaseServiceError('The travel buffer must be between 120 and 1440 minutes.')
+  }
   const serviceAreas = settings.serviceAreas.map((area) => {
     const locality = area.locality.trim()
     const city = area.city.trim()
@@ -489,6 +509,8 @@ export async function saveBusinessSettings(settings: BusinessSettings) {
       businessHours,
       availableTimes,
       unavailableDates,
+      unavailableTimes,
+      travelBufferMinutes: settings.travelBufferMinutes,
       serviceAreas,
       isBookingOpen: settings.isBookingOpen,
       updatedAt: serverTimestamp(),

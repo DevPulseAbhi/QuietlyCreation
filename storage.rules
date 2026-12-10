@@ -13,7 +13,7 @@ service firebase.storage {
         return request.auth != null && request.auth.uid == uid;
       }
 
-      allow read: if isOwner();
+      allow read: if isOwner() || isAdmin();
       allow create: if isOwner()
         && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp)');
