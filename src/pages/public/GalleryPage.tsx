@@ -49,7 +49,7 @@ export function GalleryPage() {
       <Container>
         <Reveal>
           <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-muted-rose">Beauty gallery</p>
-          <h1 className="mt-3 font-heading text-5xl text-espresso sm:text-6xl">A little inspiration, in colour.</h1>
+          <h1 className="mt-3 font-heading text-4xl text-espresso sm:text-6xl">A little inspiration, in colour.</h1>
           <p className="mt-5 max-w-2xl text-sm leading-7 text-espresso/65">
             Published images shared by Quietly Creation.
           </p>

@@ -29,7 +29,7 @@ export function ContactPage() {
           </p>
           <h1
             id="contact-heading"
-            className="max-w-3xl font-heading text-5xl leading-[0.96] tracking-[-0.03em] text-espresso sm:text-6xl lg:text-7xl"
+            className="max-w-3xl font-heading text-4xl leading-[0.96] tracking-[-0.03em] text-espresso sm:text-6xl lg:text-7xl"
           >
             We would love to hear from you.
           </h1>

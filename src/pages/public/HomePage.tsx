@@ -54,7 +54,7 @@ export function HomePage() {
               <span className="h-px w-9 bg-muted-rose/70" />
               Quietly Creation
             </p>
-            <h1 id="hero-heading" className="font-heading text-[clamp(4rem,8vw,7.25rem)] leading-[0.83] tracking-[-0.045em] text-espresso">
+            <h1 id="hero-heading" className="font-heading text-[clamp(3.25rem,8vw,7.25rem)] leading-[0.83] tracking-[-0.045em] text-espresso">
               Where beauty meets your fingertips.
             </h1>
             <p className="mt-8 max-w-lg text-base leading-8 text-espresso/75 sm:text-lg">

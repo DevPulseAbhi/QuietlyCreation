@@ -8,7 +8,7 @@ type ContentPageProps = {
 
 export function ContentPage({ title, eyebrow }: ContentPageProps) {
   return (
-    <section className="min-h-[520px] bg-ivory pt-40 pb-24">
+    <section className="min-h-[520px] bg-ivory pb-24 pt-24 sm:pt-40">
       <Container>
         <SectionHeading
           eyebrow={eyebrow}

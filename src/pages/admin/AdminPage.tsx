@@ -35,9 +35,9 @@ export function AdminPage() {
   return (
     <main className="min-h-screen bg-ivory">
       <header className="border-b border-espresso/10 bg-soft-white">
-        <div className="mx-auto flex min-h-20 max-w-[90rem] flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8 lg:px-12">
-          <Link to="/admin" className="font-heading text-2xl text-espresso">Quietly Creation Admin</Link>
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="mx-auto flex min-h-20 max-w-[90rem] flex-col items-start justify-between gap-3 px-5 py-3 sm:flex-row sm:items-center sm:px-8 lg:px-12">
+          <Link to="/admin" className="font-heading text-xl text-espresso sm:text-2xl">Quietly Creation Admin</Link>
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end">
             {currentUser ? (
               <span className="hidden max-w-[32rem] truncate text-right text-[10px] text-espresso/50 lg:block" title={currentUser.uid}>
                 Signed-in UID: {currentUser.uid}
@@ -52,15 +52,15 @@ export function AdminPage() {
       </header>
 
       <div className="mx-auto grid max-w-[90rem] gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10 lg:px-12 lg:py-10">
-        <aside>
-          <nav aria-label="Admin dashboard sections" className="flex gap-2 overflow-x-auto pb-2 lg:sticky lg:top-8 lg:flex-col lg:overflow-visible lg:pb-0">
+        <aside className="min-w-0">
+          <nav aria-label="Admin dashboard sections" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:sticky lg:top-8 lg:flex lg:flex-col">
             {adminSections.map(({ to, label, end }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  `shrink-0 rounded-full px-4 py-3 text-left text-xs font-semibold transition lg:rounded-2xl ${
+                  `min-w-0 rounded-xl px-3 py-3 text-left text-xs font-semibold transition sm:px-4 lg:rounded-2xl ${
                     isActive ? 'bg-espresso text-soft-white shadow-soft' : 'bg-soft-white text-espresso/70 hover:bg-beige/60'
                   }`
                 }

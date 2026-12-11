@@ -290,7 +290,7 @@ export function BookingPage() {
 
         <div className="mb-8">
           <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-muted-rose">Appointment request</p>
-          <h1 className="mt-3 font-heading text-5xl leading-[0.95] text-espresso sm:text-6xl">Request a home visit.</h1>
+          <h1 className="mt-3 font-heading text-4xl leading-[0.95] text-espresso sm:text-6xl">Request a home visit.</h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-espresso/70">
             Srishti visits customers at home. Send your preferred date and time; the request stays pending until the visit is reviewed and accepted.
           </p>

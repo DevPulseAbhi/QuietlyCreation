@@ -21,7 +21,7 @@ export function ServicesPage() {
 
         <Reveal>
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.24em] text-muted-rose">The Service Menu</p>
-          <h1 className="max-w-3xl font-heading text-5xl leading-[0.98] text-espresso sm:text-6xl">
+          <h1 className="max-w-3xl font-heading text-4xl leading-[0.98] text-espresso sm:text-6xl">
             A little colour, a little creativity.
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-8 text-espresso/75">
