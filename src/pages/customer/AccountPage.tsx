@@ -381,7 +381,10 @@ export function AccountPage({ preview = false }: AccountPageProps) {
                       value={preview ? '' : draft.fullName}
                       placeholder={preview ? 'Shown after sign in' : 'Your full name'}
                       readOnly={readOnlyProfile}
-                      onChange={(event) => setDraft((current) => ({ ...current, fullName: event.currentTarget.value }))}
+                      onChange={(event) => {
+                        const fullName = event.currentTarget.value
+                        setDraft((current) => ({ ...current, fullName }))
+                      }}
                       className="mt-2 min-h-12 w-full rounded-xl border border-espresso/15 bg-ivory/50 px-4 text-sm font-normal text-espresso outline-none focus:border-muted-rose focus:ring-2 focus:ring-muted-rose/15 read-only:cursor-default"
                     />
                   </label>
@@ -403,7 +406,10 @@ export function AccountPage({ preview = false }: AccountPageProps) {
                       value={preview ? '' : draft.phoneNumber}
                       placeholder={preview ? 'Shown after sign in' : 'Add a phone number'}
                       readOnly={readOnlyProfile}
-                      onChange={(event) => setDraft((current) => ({ ...current, phoneNumber: event.currentTarget.value }))}
+                      onChange={(event) => {
+                        const phoneNumber = event.currentTarget.value
+                        setDraft((current) => ({ ...current, phoneNumber }))
+                      }}
                       className="mt-2 min-h-12 w-full rounded-xl border border-espresso/15 bg-ivory/50 px-4 text-sm font-normal text-espresso outline-none focus:border-muted-rose focus:ring-2 focus:ring-muted-rose/15 read-only:cursor-default"
                     />
                   </label>
