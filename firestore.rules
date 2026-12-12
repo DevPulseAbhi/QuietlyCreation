@@ -261,8 +261,10 @@ service cloud.firestore {
     }
 
     match /reviews/{reviewId} {
-      allow get, list: if resource.data.status == 'approved';
-      allow create, update, delete: if false;
+      allow get, list: if isAdmin()
+        || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if false;
+      allow update, delete: if isAdmin();
     }
 
     match /gallery/{galleryId} {

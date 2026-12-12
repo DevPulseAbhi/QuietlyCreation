@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowDown, ArrowRight, CalendarDays, MessageCircleHeart, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -7,6 +7,9 @@ import { Container } from '../../components/common/Container'
 import { Reveal } from '../../components/common/Reveal'
 import { SectionHeading } from '../../components/common/SectionHeading'
 import { GalleryPreviewCard } from '../../components/home/GalleryPreviewCard'
+import { usePublicServices } from '../../hooks/usePublicServices'
+import { serviceCategories } from '../../features/services/serviceCategories'
+import { listPublishedReviews, type PublishedReview } from '../../features/reviews/reviewService'
 
 const galleryReferences = [
   {
@@ -25,7 +28,23 @@ const galleryReferences = [
 
 export function HomePage() {
   const [heroImageFailed, setHeroImageFailed] = useState(false)
+  const [publishedReviews, setPublishedReviews] = useState<PublishedReview[]>([])
+  const [reviewsError, setReviewsError] = useState<string | null>(null)
   const prefersReducedMotion = useReducedMotion()
+  const { services, loading, error } = usePublicServices()
+  const activeCategories = serviceCategories.filter((category) =>
+    services.some((service) => service.categoryId === category.id),
+  )
+
+  useEffect(() => {
+    let active = true
+    listPublishedReviews().then((reviews) => {
+      if (active) setPublishedReviews(reviews)
+    }).catch((error: unknown) => {
+      if (active) setReviewsError(error instanceof Error ? error.message : 'Approved reviews are temporarily unavailable.')
+    })
+    return () => { active = false }
+  }, [])
 
   return (
     <>
@@ -121,12 +140,49 @@ export function HomePage() {
               id="services-heading"
               eyebrow="The Service Menu"
               title="A little something, just for you."
-              description="Service information is being prepared. We’ll share confirmed offerings, timings and pricing here as soon as the menu is ready."
+              description="Browse the service categories and explore the current offerings."
             />
             <Button as={Link} to="/services" variant="secondary" className="shrink-0 gap-2 self-start md:self-auto">
               Explore services <ArrowRight size={16} aria-hidden="true" />
             </Button>
           </Reveal>
+          {loading ? (
+            <p role="status" className="mt-10 rounded-2xl bg-ivory/70 p-5 text-sm text-espresso/65">Loading service categories…</p>
+          ) : null}
+          {error ? (
+            <p role="alert" className="mt-10 rounded-2xl border border-red-800/20 bg-red-50 p-5 text-sm text-red-900">{error}</p>
+          ) : null}
+          {!loading && !error && activeCategories.length > 0 ? (
+            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {activeCategories.map((category, index) => {
+                const count = services.filter((service) => service.categoryId === category.id).length
+                return (
+                  <Reveal key={category.id} delay={index * 0.05}>
+                    <Link
+                      to={`/services#category-${category.id}`}
+                      className="group flex h-full min-h-40 flex-col justify-between rounded-[1.75rem] border border-espresso/10 bg-ivory/65 p-6 transition hover:-translate-y-1 hover:border-muted-rose/40 hover:bg-ivory hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-rose focus-visible:ring-offset-2"
+                    >
+                      <span className="grid h-11 w-11 place-items-center rounded-full bg-soft-white text-muted-rose transition group-hover:bg-beige/60">
+                        <Sparkles size={18} aria-hidden="true" />
+                      </span>
+                      <span className="mt-6 flex items-end justify-between gap-3">
+                        <span>
+                          <span className="block font-heading text-2xl text-espresso">{category.name}</span>
+                          <span className="mt-1 block text-xs text-espresso/55">{count} {count === 1 ? 'service' : 'services'}</span>
+                        </span>
+                        <ArrowRight size={18} className="mb-1 shrink-0 text-muted-rose transition group-hover:translate-x-1" aria-hidden="true" />
+                      </span>
+                    </Link>
+                  </Reveal>
+                )
+              })}
+            </div>
+          ) : null}
+          {!loading && !error && activeCategories.length === 0 ? (
+            <p className="mt-10 rounded-2xl border border-espresso/10 bg-ivory/60 p-6 text-sm leading-6 text-espresso/65">
+              No service categories are currently available. Please check back soon.
+            </p>
+          ) : null}
         </Container>
       </section>
 
@@ -199,18 +255,33 @@ export function HomePage() {
               id="reviews-heading"
               eyebrow="Kind Words"
               title="A space for your stories."
-              description="We’ll share genuine customer feedback here when it’s available."
+              description="Real reflections from customers who have shared their experience."
               align="center"
             />
-            <div className="mx-auto mt-12 max-w-3xl rounded-[2rem] border border-espresso/10 bg-soft-white/75 px-6 py-12 text-center sm:px-12">
-              <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-beige/60 text-muted-rose">
-                <MessageCircleHeart size={24} aria-hidden="true" />
+            {reviewsError ? <p role="status" className="mx-auto mt-8 max-w-3xl text-center text-sm text-espresso/55">Customer reflections are temporarily unavailable.</p> : null}
+            {publishedReviews.length ? (
+              <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {publishedReviews.map((review, index) => (
+                  <Reveal key={review.id} delay={index * 0.06}>
+                    <article className="h-full rounded-[1.75rem] border border-espresso/10 bg-soft-white p-6 sm:p-7">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="tracking-[0.16em] text-muted-rose" aria-label={`${review.rating} out of 5 stars`}>{'★'.repeat(review.rating)}{'☆'.repeat(Math.max(0, 5 - review.rating))}</p>
+                        <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-espresso/45">Verified booking</span>
+                      </div>
+                      {review.title ? <h3 className="mt-5 font-heading text-2xl text-espresso">{review.title}</h3> : null}
+                      <p className="mt-3 text-sm leading-7 text-espresso/70">“{review.text}”</p>
+                      <p className="mt-6 border-t border-espresso/10 pt-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-rose">{review.serviceName}</p>
+                    </article>
+                  </Reveal>
+                ))}
               </div>
-              <h3 className="mt-5 font-heading text-3xl text-espresso">Your words will live here.</h3>
-              <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-espresso/65">
-                There are no published reviews yet. This space will stay open until real customer feedback is ready to share.
-              </p>
-            </div>
+            ) : !reviewsError ? (
+              <div className="mx-auto mt-12 max-w-3xl rounded-[2rem] border border-espresso/10 bg-soft-white/75 px-6 py-12 text-center sm:px-12">
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-beige/60 text-muted-rose"><MessageCircleHeart size={24} aria-hidden="true" /></div>
+                <h3 className="mt-5 font-heading text-3xl text-espresso">Your words will live here.</h3>
+                <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-espresso/65">There are no approved reviews yet. Customer feedback appears here after it has been reviewed.</p>
+              </div>
+            ) : null}
           </Reveal>
         </Container>
       </section>

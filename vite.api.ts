@@ -4,6 +4,8 @@ const handlers: Record<string, string> = {
   '/api/bookings/create': '/api/_lib/createHandler.ts',
   '/api/bookings/status': '/api/_lib/statusHandler.ts',
   '/api/bookings/payment': '/api/_lib/paymentHandler.ts',
+  '/api/reviews/submit': '/api/_lib/reviewSubmitHandler.ts',
+  '/api/reviews/list': '/api/_lib/reviewListHandler.ts',
 }
 
 async function readBody(request: Connect.IncomingMessage): Promise<unknown> {

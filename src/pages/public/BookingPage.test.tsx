@@ -8,7 +8,7 @@ import { bookingServices } from '../../data/services'
 import { BookingPage } from './BookingPage'
 
 describe('customer booking page service menu', () => {
-  it('renders all four catalog services and prices without Firebase service documents', () => {
+  it('waits for published Firestore services instead of showing an invented local catalog', () => {
     const markup = renderToString(
       <AuthProvider>
         <MemoryRouter initialEntries={['/booking']}>
@@ -17,18 +17,9 @@ describe('customer booking page service menu', () => {
       </AuthProvider>,
     )
 
-    expect(markup).toContain('Nail Art')
-    expect(markup).toContain('Nail Extension')
-    expect(markup).toContain('Mehandi')
-    expect(markup).toContain('Facial')
-    expect(markup).toContain('₹1,500')
-    expect(markup).toContain('₹1,000')
-    expect(markup).toContain('₹100')
-    expect(markup).not.toContain('No services are available to book yet.')
-    expect(markup.match(/aria-pressed="false"/g) ?? []).toHaveLength(4)
-    expect(markup).toContain('grid-cols-1')
-    expect(markup).toContain('md:grid-cols-2')
-    expect(markup).toContain('lg:grid-cols-4')
+    expect(markup).toContain('Loading service updates')
+    expect(markup).not.toContain('Nail Art')
+    expect(markup).not.toContain('Nail Extension')
   })
 
   it('shows the selected catalog service and price in the booking review', () => {

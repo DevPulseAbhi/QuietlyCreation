@@ -86,9 +86,15 @@ export type BookingDocument = {
 }
 
 export type ReviewDocument = {
+  bookingId: string
+  customerId: string
+  serviceId: string | null
+  serviceName: string
   authorName: string
   rating: number
+  title: string
   text: string
+  imagePaths: string[]
   status: 'pending' | 'approved' | 'rejected'
   verifiedBooking: boolean
   createdAt: FirestoreTimestamp
@@ -127,7 +133,7 @@ export type PublishedService = ServiceCatalogItem & {
   sortOrder: number
 }
 
-export type ApprovedReview = Omit<ReviewDocument, 'createdAt' | 'status'> & {
+export type ApprovedReview = Omit<ReviewDocument, 'createdAt' | 'status' | 'bookingId' | 'customerId' | 'serviceId' | 'imagePaths'> & {
   id: string
   createdAt: string | null
 }

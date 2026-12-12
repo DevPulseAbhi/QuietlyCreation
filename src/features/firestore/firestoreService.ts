@@ -221,6 +221,7 @@ function toCustomerBooking(id: string, fields: DocumentFields): CustomerBooking 
 
   return {
     id,
+    serviceId: nullableString(fields, 'serviceId'),
     serviceName: requiredString(fields, 'serviceName'),
     appointmentDate: confirmedDate ?? preferredDate,
     preferredDate,
@@ -369,33 +370,30 @@ export function subscribePublishedServices(
   )
 }
 
-function toApprovedReview(id: string, value: unknown): ApprovedReview {
-  const fields = asDocumentFields(value)
-  if (typeof fields.rating !== 'number' || fields.rating < 1 || fields.rating > 5) {
-    throw new FirebaseServiceError('A published review has an invalid rating.')
-  }
-  if (typeof fields.verifiedBooking !== 'boolean') {
-    throw new FirebaseServiceError('A published review has invalid verification data.')
-  }
-
-  return {
-    id,
-    authorName: requiredString(fields, 'authorName'),
-    rating: fields.rating,
-    text: requiredString(fields, 'text'),
-    verifiedBooking: fields.verifiedBooking,
-    createdAt: dateToIso(fields.createdAt),
-  }
-}
-
 export async function listApprovedReviews(): Promise<ApprovedReview[]> {
-  const db = requireFirestore()
   try {
-    const approvedQuery = query(collection(db, 'reviews'), where('status', '==', 'approved'))
-    const snapshot = await getDocs(approvedQuery)
-    return snapshot.docs
-      .map((review) => toApprovedReview(review.id, review.data()))
-      .sort((left, right) => (right.createdAt ?? '').localeCompare(left.createdAt ?? ''))
+    const response = await fetch('/api/reviews/list', { method: 'GET', credentials: 'omit' })
+    const result = await response.json().catch(() => null) as { reviews?: unknown; error?: { message?: string } } | null
+    if (!response.ok || !Array.isArray(result?.reviews)) {
+      throw new FirebaseServiceError(result?.error?.message ?? 'Unable to load approved reviews.')
+    }
+    return result.reviews.map((item): ApprovedReview => {
+      const review = asDocumentFields(item)
+      if (typeof review.rating !== 'number' || review.rating < 1 || review.rating > 5
+        || typeof review.verifiedBooking !== 'boolean') {
+        throw new FirebaseServiceError('A published review has invalid display data.')
+      }
+      return {
+        id: requiredString(review, 'id'),
+        authorName: 'Verified customer',
+        rating: review.rating,
+        title: typeof review.title === 'string' ? review.title : '',
+        serviceName: typeof review.serviceName === 'string' ? review.serviceName : 'Service',
+        text: requiredString(review, 'text'),
+        verifiedBooking: review.verifiedBooking,
+        createdAt: typeof review.createdAt === 'string' ? review.createdAt : null,
+      }
+    })
   } catch (error) {
     throw toFirebaseServiceError(error, 'Unable to load approved reviews.')
   }

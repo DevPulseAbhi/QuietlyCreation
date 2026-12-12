@@ -29,6 +29,26 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
+    match /customer-reviews/{uid}/{bookingId}/{fileName} {
+      function ownsCompletedBooking() {
+        let booking = firestore.get(/databases/(default)/documents/bookings/$(bookingId)).data;
+        return request.auth != null
+          && request.auth.uid == uid
+          && booking.customerId == uid
+          && booking.status == 'completed'
+          && !firestore.exists(/databases/(default)/documents/reviews/$(bookingId));
+      }
+
+      allow read: if (request.auth != null && request.auth.uid == uid)
+        || isAdmin()
+        || firestore.get(/databases/(default)/documents/reviews/$(bookingId)).data.status == 'approved';
+      allow create: if ownsCompletedBooking()
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow update: if false;
+      allow delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

@@ -12,6 +12,8 @@ import {
 import createBookingHandler from '../bookings/create.js'
 import statusBookingHandler from '../bookings/status.js'
 import paymentBookingHandler from '../bookings/payment.js'
+import reviewSubmitHandler from '../reviews/submit.js'
+import reviewListHandler from '../reviews/list.js'
 import { getAdminAuth, getAdminFirestore } from './firebaseAdmin.js'
 import type { ApiRequest, ApiResponse } from './http.js'
 
@@ -249,6 +251,13 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
     })
     expect(changedDuplicate.statusCode).toBe(409)
     expect((await adminDb.collection('bookings').doc(first.bookingId).get()).data()?.status).toBe('pending')
+    expect((await invoke(reviewSubmitHandler, customerToken, {
+      bookingId: first.bookingId, rating: 5, title: '', text: 'A pending booking cannot be reviewed.',
+    })).statusCode).toBe(412)
+    await adminDb.collection('bookings').doc('other-customer-completed-booking').set({ customerId: 'another-customer', status: 'completed', serviceName: 'Nail Art' })
+    expect((await invoke(reviewSubmitHandler, customerToken, {
+      bookingId: 'other-customer-completed-booking', rating: 5, title: '', text: 'Not my booking.',
+    })).statusCode).toBe(404)
 
     const customerAdminAction = await invoke(statusBookingHandler, customerToken, {
       bookingId: first.bookingId,
@@ -374,6 +383,36 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
       action: 'complete',
     })
     expect(responseBody(completed).status).toBe('completed')
+
+    const submittedReview = await invoke(reviewSubmitHandler, customerToken, {
+      bookingId: first.bookingId, rating: 5, title: 'A lovely visit', text: 'I felt comfortable and cared for.', imagePaths: [],
+      customerId: 'forged-customer-id',
+    })
+    expect(submittedReview.statusCode).toBe(400)
+    const validReview = await invoke(reviewSubmitHandler, customerToken, {
+      bookingId: first.bookingId, rating: 5, title: 'A lovely visit', text: 'I felt comfortable and cared for.', imagePaths: [],
+    })
+    expect(validReview.statusCode).toBe(200)
+    expect(responseBody(validReview)).toMatchObject({ bookingId: first.bookingId, status: 'pending' })
+    expect((await adminDb.collection('reviews').doc(first.bookingId).get()).data()).toMatchObject({
+      bookingId: first.bookingId,
+      customerId: 'vercel-api-customer',
+      serviceId: 'nail-art',
+      serviceName: 'Nail Art',
+      status: 'pending',
+      verifiedBooking: true,
+    })
+    expect((await invoke(reviewSubmitHandler, customerToken, {
+      bookingId: first.bookingId, rating: 4, title: '', text: 'A duplicate review.', imagePaths: [],
+    })).statusCode).toBe(409)
+    await adminDb.collection('reviews').doc(first.bookingId).update({ status: 'approved' })
+    const publicReviews = await invoke(reviewListHandler, null, undefined, 'GET')
+    expect(publicReviews.statusCode).toBe(200)
+    expect(responseBody(publicReviews).reviews).toEqual([expect.objectContaining({
+      rating: 5, title: 'A lovely visit', serviceName: 'Nail Art', verifiedBooking: true,
+    })])
+    expect(JSON.stringify(responseBody(publicReviews))).not.toContain('customerId')
+    expect(JSON.stringify(responseBody(publicReviews))).not.toContain(first.bookingId)
 
     const payment = await invoke(paymentBookingHandler, adminToken, {
       bookingId: first.bookingId,

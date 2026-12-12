@@ -49,6 +49,25 @@ before(async () => {
     const db = context.firestore()
     await setDoc(doc(db, 'bookings', 'owner-booking-00000001'), booking('customer-1'))
     await setDoc(doc(db, 'bookings', 'other-booking-00000002'), booking('customer-2'))
+    await setDoc(doc(db, 'bookings', 'completed-booking-0000001'), booking('customer-1', 'completed'))
+    await setDoc(doc(db, 'reviews', 'customer-1-review'), {
+      bookingId: 'completed-booking-0000001', customerId: 'customer-1', serviceId: 'nail-art',
+      serviceName: 'Nail Art', authorName: 'Customer Example', rating: 5, title: 'Lovely',
+      text: 'A completed appointment review.', imagePaths: [], status: 'pending',
+      verifiedBooking: true, createdAt: new Date(), updatedAt: new Date(),
+    })
+    await setDoc(doc(db, 'reviews', 'customer-2-review'), {
+      bookingId: 'other-booking-00000002', customerId: 'customer-2', serviceId: 'nail-art',
+      serviceName: 'Nail Art', authorName: 'Other Customer', rating: 4, title: '',
+      text: 'Another customer review.', imagePaths: [], status: 'approved',
+      verifiedBooking: true, createdAt: new Date(), updatedAt: new Date(),
+    })
+    await setDoc(doc(db, 'reviews', 'customer-2-pending-review'), {
+      bookingId: 'other-booking-00000002', customerId: 'customer-2', serviceId: 'nail-art',
+      serviceName: 'Nail Art', authorName: 'Other Customer', rating: 3, title: '',
+      text: 'A private pending review.', imagePaths: [], status: 'pending',
+      verifiedBooking: true, createdAt: new Date(), updatedAt: new Date(),
+    })
     await setDoc(doc(db, 'services', 'published-service'), {
       categoryId: 'beauty-services',
       categoryName: 'Beauty Services',
@@ -194,4 +213,22 @@ test('only admins can manage service and settings documents', async () => {
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }))
+})
+
+test('reviews are private to their customer until approved and only admins can moderate', async () => {
+  const ownerDb = environment.authenticatedContext('customer-1').firestore()
+  const otherDb = environment.authenticatedContext('customer-2').firestore()
+  const anonymousDb = environment.unauthenticatedContext().firestore()
+  const adminDb = environment.authenticatedContext('admin-1', { admin: true }).firestore()
+
+  await assertSucceeds(getDoc(doc(ownerDb, 'reviews', 'customer-1-review')))
+  await assertFails(getDoc(doc(otherDb, 'reviews', 'customer-1-review')))
+  await assertFails(getDocs(query(collection(ownerDb, 'reviews'), where('customerId', '==', 'customer-2'))))
+  await assertFails(getDoc(doc(anonymousDb, 'reviews', 'customer-2-review')))
+  await assertFails(setDoc(doc(ownerDb, 'reviews', 'forged-review'), {
+    bookingId: 'completed-booking-0000001', customerId: 'customer-1', status: 'approved', rating: 5,
+  }))
+  await assertFails(updateDoc(doc(ownerDb, 'reviews', 'customer-1-review'), { status: 'approved' }))
+  await assertSucceeds(updateDoc(doc(adminDb, 'reviews', 'customer-1-review'), { status: 'approved' }))
+  await assertSucceeds(deleteDoc(doc(adminDb, 'reviews', 'customer-1-review')))
 })

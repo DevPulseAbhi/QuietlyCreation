@@ -15,6 +15,7 @@ import type { CustomerBooking, CustomerProfile } from '../../features/customer/t
 import { Container } from '../../components/common/Container'
 import { Button } from '../../components/common/Button'
 import { CustomerBookingCard } from '../../components/customer/CustomerBookingCard'
+import { submitCustomerReview, subscribeCustomerReviews, type CustomerReview } from '../../features/reviews/reviewService'
 
 type AccountPageProps = {
   preview?: boolean
@@ -71,6 +72,8 @@ function AppointmentSection({
   isConfigured,
   loadError,
   onRequestCancellation,
+  reviews = [],
+  onSubmitReview,
 }: {
   id: string
   title: string
@@ -80,6 +83,8 @@ function AppointmentSection({
   isConfigured: boolean
   loadError: string | null
   onRequestCancellation?: (bookingId: string, reason: string) => Promise<void>
+  reviews?: CustomerReview[]
+  onSubmitReview?: (bookingId: string, rating: number, title: string, text: string, files: File[]) => Promise<void>
 }) {
   let message: string | null = null
   if (isPreview) {
@@ -125,6 +130,8 @@ function AppointmentSection({
               key={booking.id}
               booking={booking}
               onRequestCancellation={onRequestCancellation}
+              review={reviews.find((review) => review.bookingId === booking.id)}
+              onSubmitReview={onSubmitReview}
             />
           ))}
         </div>
@@ -148,6 +155,9 @@ export function AccountPage({ preview = false }: AccountPageProps) {
   const [bookingsOwnerId, setBookingsOwnerId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [bookingsLoadError, setBookingsLoadError] = useState<string | null>(null)
+  const [customerReviews, setCustomerReviews] = useState<CustomerReview[]>([])
+  const [reviewsOwnerId, setReviewsOwnerId] = useState<string | null>(null)
+  const [reviewsLoadError, setReviewsLoadError] = useState<string | null>(null)
   const [draft, setDraft] = useState<ProfileDraft>({ fullName: '', phoneNumber: '' })
   const [profileError, setProfileError] = useState<string | null>(null)
   const [profileNotice, setProfileNotice] = useState<string | null>(null)
@@ -206,6 +216,19 @@ export function AccountPage({ preview = false }: AccountPageProps) {
   }, [preview, currentUser, customerService])
 
   useEffect(() => {
+    if (preview || !currentUser) {
+      setCustomerReviews([])
+      setReviewsOwnerId(null)
+      setReviewsLoadError(null)
+      return
+    }
+    setCustomerReviews([])
+    setReviewsOwnerId(currentUser.uid)
+    setReviewsLoadError(null)
+    return subscribeCustomerReviews(currentUser.uid, setCustomerReviews, (error) => setReviewsLoadError(error.message))
+  }, [preview, currentUser])
+
+  useEffect(() => {
     setDraft({
       fullName: accountProfile?.fullName ?? '',
       phoneNumber: accountProfile?.phoneNumber ?? '',
@@ -260,6 +283,11 @@ export function AccountPage({ preview = false }: AccountPageProps) {
       throw new Error('Cancellation requests are not connected yet.')
     }
     await customerService.requestCancellation(currentUser.uid, bookingId, reason)
+  }
+
+  async function handleSubmitReview(bookingId: string, rating: number, title: string, text: string, files: File[]) {
+    if (!currentUser || preview) throw new Error('Sign in to submit a review.')
+    await submitCustomerReview({ bookingId, rating, title, text, files })
   }
 
   async function handleSignOut() {
@@ -341,6 +369,8 @@ export function AccountPage({ preview = false }: AccountPageProps) {
               isConfigured={Boolean(customerService)}
               loadError={bookingsLoadError}
               onRequestCancellation={preview ? undefined : handleCancellationRequest}
+              reviews={currentUser && reviewsOwnerId === currentUser.uid ? customerReviews : []}
+              onSubmitReview={preview ? undefined : handleSubmitReview}
             />
 
             <AppointmentSection
@@ -351,7 +381,10 @@ export function AccountPage({ preview = false }: AccountPageProps) {
               isLoading={isLoading}
               isConfigured={Boolean(customerService)}
               loadError={bookingsLoadError}
+              reviews={currentUser && reviewsOwnerId === currentUser.uid ? customerReviews : []}
+              onSubmitReview={preview ? undefined : handleSubmitReview}
             />
+            {reviewsLoadError ? <p role="alert" className="-mt-8 text-sm text-red-900">Review status could not be loaded: {reviewsLoadError}</p> : null}
 
             <section id="profile" className="scroll-mt-28">
               <div className="mb-5">

@@ -33,6 +33,13 @@ import type { ServiceInput } from '../../features/services/serviceSchema'
 import { resolveServiceCategory, serviceCategories } from '../../features/services/serviceCategories'
 import { formatServicePrice } from '../../features/services/formatServicePrice'
 import { firebaseStorage } from '../../lib/firebase'
+import {
+  deleteCustomerReview,
+  getReviewImageUrl,
+  setReviewModerationStatus,
+  subscribeAdminReviews,
+  type CustomerReview,
+} from '../../features/reviews/reviewService'
 
 const inputClassName = 'w-full rounded-xl border border-espresso/15 bg-soft-white px-4 py-3 text-sm text-espresso outline-none transition placeholder:text-espresso/40 focus:border-muted-rose focus:ring-2 focus:ring-muted-rose/20'
 
@@ -64,7 +71,7 @@ function AdminBookingReferenceImage({ path }: { path: string }) {
     return <p className="mt-4 text-xs text-espresso/55">Reference image is unavailable to load.</p>
   }
   if (!imageUrl) {
-    return <p role="status" className="mt-4 text-xs text-espresso/55">Loading customer reference image…</p>
+    return <p role="status" className="mt-4 text-xs text-espresso/55">Loading customer reference imageâ€¦</p>
   }
   return <img src={imageUrl} alt="Customer booking reference" className="mt-4 max-h-72 max-w-full rounded-xl border border-espresso/10 object-contain" />
 }
@@ -90,7 +97,7 @@ function SectionTitle({ eyebrow, title, description }: { eyebrow: string; title:
 
 function ResourceState({ loading, error, empty }: { loading: boolean; error: string | null; empty?: string }) {
   if (loading) {
-    return <p role="status" className="rounded-2xl bg-soft-white p-6 text-sm text-espresso/65">Loading live Firebase data…</p>
+    return <p role="status" className="rounded-2xl bg-soft-white p-6 text-sm text-espresso/65">Loading live Firebase dataâ€¦</p>
   }
   if (error) {
     return <p role="alert" className="rounded-2xl border border-red-800/20 bg-red-50 p-5 text-sm leading-6 text-red-900">{error}</p>
@@ -177,7 +184,7 @@ export function AdminOverview() {
               {recent.map((booking) => (
                 <div key={booking.id} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0">
                   <div>
-                    <p className="font-semibold text-espresso">{booking.customerName} · {booking.serviceName}</p>
+                    <p className="font-semibold text-espresso">{booking.customerName} Â· {booking.serviceName}</p>
                     <p className="mt-1 text-xs text-espresso/55">{booking.appointmentDate} at {booking.preferredTime}</p>
                   </div>
                   <StatusBadge status={booking.status} />
@@ -194,7 +201,7 @@ export function AdminOverview() {
           ) : (
             <>
               <p className="mt-3 text-sm text-espresso/60">
-                {services.length} service{services.length === 1 ? '' : 's'} · {services.filter((service) => service.isPublished).length} published
+                {services.length} service{services.length === 1 ? '' : 's'} Â· {services.filter((service) => service.isPublished).length} published
               </p>
               {services.length ? (
                 <ul className="mt-4 space-y-3">
@@ -375,7 +382,7 @@ function AdminBookingActions({
               </label>
             ) : null}
             <Button type="submit" disabled={working} className="mt-4 min-h-10 gap-2 px-4 py-2 text-xs disabled:opacity-60">
-              <Check size={14} aria-hidden="true" /> {working ? 'Saving…' : 'Confirm home visit'}
+              <Check size={14} aria-hidden="true" /> {working ? 'Savingâ€¦' : 'Confirm home visit'}
             </Button>
           </form>
 
@@ -430,9 +437,9 @@ function AdminBookingActions({
             <div className="mt-1 text-xs text-espresso/60">
               <p>
                 Status: {booking.paymentStatus}
-                {booking.paymentAmount == null ? '' : ` · ₹${booking.paymentAmount.toLocaleString('en-IN')}`}
-                {booking.paymentMethod ? ` · ${booking.paymentMethod}` : ''}
-                {booking.paymentRecordedAt ? ` · ${booking.paymentRecordedAt.toDate().toLocaleString()}` : ''}
+                {booking.paymentAmount == null ? '' : ` Â· â‚¹${booking.paymentAmount.toLocaleString('en-IN')}`}
+                {booking.paymentMethod ? ` Â· ${booking.paymentMethod}` : ''}
+                {booking.paymentRecordedAt ? ` Â· ${booking.paymentRecordedAt.toDate().toLocaleString()}` : ''}
               </p>
               {booking.paymentReference ? <p className="mt-1 break-all">Reference: {booking.paymentReference}</p> : null}
             </div>
@@ -451,7 +458,7 @@ function AdminBookingActions({
             <label className="text-xs font-semibold">Method<select value={paymentMethod} onChange={(event) => setPaymentMethod(event.currentTarget.value as 'UPI' | 'Cash')} className={`${inputClassName} mt-2`}><option value="UPI">UPI</option><option value="Cash">Cash</option></select></label>
             <label className="text-xs font-semibold sm:col-span-2">Payment reference (optional)<input maxLength={120} value={paymentReference} onChange={(event) => setPaymentReference(event.currentTarget.value)} className={`${inputClassName} mt-2`} /></label>
             <Button type="submit" disabled={working} className="min-h-10 justify-self-start px-4 py-2 text-xs">
-              {working ? 'Saving…' : 'Record payment received'}
+              {working ? 'Savingâ€¦' : 'Record payment received'}
             </Button>
           </form>
         ) : null}
@@ -487,7 +494,7 @@ export function AdminBookings() {
       <div className="mb-5 grid gap-3 md:grid-cols-[1fr_12rem_12rem]">
         <label className="relative block">
           <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-espresso/40" aria-hidden="true" />
-          <input value={search} onChange={(event) => setSearch(event.currentTarget.value)} className={`${inputClassName} pl-10`} placeholder="Search reference, customer, locality…" aria-label="Search bookings" />
+          <input value={search} onChange={(event) => setSearch(event.currentTarget.value)} className={`${inputClassName} pl-10`} placeholder="Search reference, customer, localityâ€¦" aria-label="Search bookings" />
         </label>
         <select value={statusFilter} onChange={(event) => setStatusFilter(event.currentTarget.value)} className={inputClassName} aria-label="Filter bookings by status">
           <option value="all">All statuses</option>
@@ -539,8 +546,8 @@ export function AdminBookings() {
                 )}
                 {booking.confirmedDate && booking.confirmedTime ? (
                   <p className="mt-3 text-sm font-semibold text-emerald-900">
-                    Confirmed visit: {booking.confirmedDate} at {booking.confirmedTime}{booking.confirmedEndTime ? `–${booking.confirmedEndTime}` : ''}
-                    {booking.confirmedEndTime ? '' : ' · duration not configured; day is reserved exclusively'}
+                    Confirmed visit: {booking.confirmedDate} at {booking.confirmedTime}{booking.confirmedEndTime ? `â€“${booking.confirmedEndTime}` : ''}
+                    {booking.confirmedEndTime ? '' : ' Â· duration not configured; day is reserved exclusively'}
                   </p>
                 ) : null}
                 {booking.specialInstructions ? <p className="mt-4 text-sm leading-6 text-espresso/70"><strong>Instructions:</strong> {booking.specialInstructions}</p> : null}
@@ -558,8 +565,8 @@ export function AdminBookings() {
                     <ol className="mt-3 space-y-2 text-xs leading-5 text-espresso/65">
                       {booking.statusHistory.map((entry, index) => (
                         <li key={`${entry.status}-${entry.changedAt.toMillis()}-${index}`}>
-                          {entry.status.replace('_', ' ')} · {entry.changedAt.toDate().toLocaleString()} · {entry.actorRole} {entry.changedBy}
-                          {entry.reason ? ` · ${entry.reason}` : ''}
+                          {entry.status.replace('_', ' ')} Â· {entry.changedAt.toDate().toLocaleString()} Â· {entry.actorRole} {entry.changedBy}
+                          {entry.reason ? ` Â· ${entry.reason}` : ''}
                         </li>
                       ))}
                     </ol>
@@ -732,7 +739,7 @@ export function AdminServices() {
           <label className="text-xs font-semibold">Duration in minutes (optional)<input type="number" min="1" max="1440" step="1" value={form.durationMinutes} onChange={(event) => setForm({ ...form, durationMinutes: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
           <label className="text-xs font-semibold">Display order<input type="number" min="0" step="1" value={form.sortOrder} onChange={(event) => setForm({ ...form, sortOrder: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
           <label className="text-xs font-semibold sm:col-span-2">Description<textarea required maxLength={2000} rows={3} value={form.description} onChange={(event) => setForm({ ...form, description: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
-          <label className="text-xs font-semibold sm:col-span-2">Image URL or local asset path (optional)<input maxLength={2048} value={form.coverImageURL} onChange={(event) => setForm({ ...form, coverImageURL: event.currentTarget.value })} className={`${inputClassName} mt-2`} placeholder="https://… or /assets/…" /></label>
+          <label className="text-xs font-semibold sm:col-span-2">Image URL or local asset path (optional)<input maxLength={2048} value={form.coverImageURL} onChange={(event) => setForm({ ...form, coverImageURL: event.currentTarget.value })} className={`${inputClassName} mt-2`} placeholder="https://â€¦ or /assets/â€¦" /></label>
           <label className="flex items-center gap-3 text-sm font-medium sm:col-span-2">
             <input type="checkbox" checked={form.isPublished} onChange={(event) => setForm({ ...form, isPublished: event.currentTarget.checked })} className="h-4 w-4 accent-[#A87968]" />
             Publish immediately
@@ -740,7 +747,7 @@ export function AdminServices() {
           <div className="sm:col-span-2">
             <Button type="submit" disabled={saving} className="gap-2 disabled:opacity-60">
               {editingId ? <Pencil size={15} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
-              {saving ? 'Saving…' : editingId ? 'Save changes' : 'Create service'}
+              {saving ? 'Savingâ€¦' : editingId ? 'Save changes' : 'Create service'}
             </Button>
           </div>
         </form>
@@ -765,11 +772,11 @@ export function AdminServices() {
                     {service.isPublished ? 'Published' : 'Draft'}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-espresso/50">{service.categoryName} · ID: {service.id}</p>
+                <p className="mt-1 text-xs text-espresso/50">{service.categoryName} Â· ID: {service.id}</p>
                 <p className="mt-3 line-clamp-2 text-sm leading-6 text-espresso/70">{service.description}</p>
                 <p className="mt-2 text-sm font-semibold text-espresso">
                   {formatServicePrice(service.price) ?? 'Price not set'}
-                  {service.durationMinutes ? ` · ${service.durationMinutes} min` : ' · Duration not set'}
+                  {service.durationMinutes ? ` Â· ${service.durationMinutes} min` : ' Â· Duration not set'}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
@@ -900,7 +907,7 @@ export function AdminGallery() {
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setImageFile(event.currentTarget.files?.[0] ?? null)} className={`${inputClassName} mt-2 file:mr-3 file:rounded-full file:border-0 file:bg-beige file:px-4 file:py-2`} />
           </label>
           <label className="flex items-center gap-3 text-sm font-medium sm:col-span-2"><input type="checkbox" checked={form.isFeatured} onChange={(event) => setForm({ ...form, isFeatured: event.currentTarget.checked })} className="h-4 w-4 accent-[#A87968]" />Feature this image</label>
-          <div className="sm:col-span-2"><Button type="submit" disabled={saving} className="gap-2">{saving ? 'Saving…' : editingId ? 'Save changes' : 'Upload image'}</Button></div>
+          <div className="sm:col-span-2"><Button type="submit" disabled={saving} className="gap-2">{saving ? 'Savingâ€¦' : editingId ? 'Save changes' : 'Upload image'}</Button></div>
         </form>
       </section>
 
@@ -914,7 +921,7 @@ export function AdminGallery() {
               <img src={item.imageURL} alt={item.altText} className="aspect-[4/3] w-full object-cover" />
               <div className="p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <div><h3 className="font-heading text-2xl text-espresso">{item.title}</h3><p className="mt-1 text-xs text-espresso/50">{item.categoryId} · {item.status}</p></div>
+                  <div><h3 className="font-heading text-2xl text-espresso">{item.title}</h3><p className="mt-1 text-xs text-espresso/50">{item.categoryId} Â· {item.status}</p></div>
                   {item.isFeatured ? <span className="rounded-full bg-beige/60 px-3 py-1 text-[9px] font-bold uppercase tracking-[.12em]">Featured</span> : null}
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -949,7 +956,7 @@ export function AdminCustomers() {
       />
       <label className="relative mb-5 block">
         <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-espresso/40" aria-hidden="true" />
-        <input value={search} onChange={(event) => setSearch(event.currentTarget.value)} className={`${inputClassName} pl-10`} placeholder="Search customers…" aria-label="Search customers" />
+        <input value={search} onChange={(event) => setSearch(event.currentTarget.value)} className={`${inputClassName} pl-10`} placeholder="Search customersâ€¦" aria-label="Search customers" />
       </label>
       {customersResource.loading || customersResource.error ? (
         <ResourceState loading={customersResource.loading} error={customersResource.error} />
@@ -975,7 +982,7 @@ export function AdminCustomers() {
                   <ul className="mt-2 divide-y divide-espresso/10">
                     {history.map((booking) => (
                       <li key={booking.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
-                        <span>{booking.serviceName} · {booking.appointmentDate} at {booking.preferredTime}</span>
+                        <span>{booking.serviceName} Â· {booking.appointmentDate} at {booking.preferredTime}</span>
                         <StatusBadge status={booking.status} />
                       </li>
                     ))}
@@ -1132,9 +1139,80 @@ export function AdminSettings() {
             <input type="checkbox" checked={form.isBookingOpen} onChange={(event) => setForm({ ...form, isBookingOpen: event.currentTarget.checked })} className="mt-0.5 h-4 w-4 accent-[#A87968]" />
             Accept new appointment requests
           </label>
-          <Button type="submit" disabled={saving} className="mt-7 disabled:opacity-60">{saving ? 'Saving…' : 'Save and publish settings'}</Button>
+          <Button type="submit" disabled={saving} className="mt-7 disabled:opacity-60">{saving ? 'Savingâ€¦' : 'Save and publish settings'}</Button>
         </form>
       ) : null}
+    </div>
+  )
+}
+
+function AdminReviewImage({ path }: { path: string }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let active = true
+    void getReviewImageUrl(path).then((imageUrl) => { if (active) setUrl(imageUrl) }).catch(() => undefined)
+    return () => { active = false }
+  }, [path])
+  return url ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Customer review attachment" className="h-20 w-20 rounded-xl object-cover" /></a> : null
+}
+
+export function AdminReviews() {
+  const resource = useAdminResource(subscribeAdminReviews)
+  const reviews = resource.data ?? []
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  async function moderate(review: CustomerReview, status: 'approved' | 'rejected') {
+    setError(null)
+    setNotice(null)
+    try {
+      await setReviewModerationStatus(review.id, status)
+      setNotice(`Review ${status}.`)
+    } catch (moderationError) {
+      setError(moderationError instanceof Error ? moderationError.message : 'Unable to update the review.')
+    }
+  }
+
+  async function remove(review: CustomerReview) {
+    if (!window.confirm(`Delete the review for ${review.serviceName}?`)) return
+    setError(null)
+    setNotice(null)
+    try {
+      await deleteCustomerReview(review.id, review.imagePaths)
+      setNotice('Review deleted.')
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete the review.')
+    }
+  }
+
+  return (
+    <div>
+      <SectionTitle eyebrow="Customer feedback" title="Review moderation" description="Review feedback from completed bookings. Only approved reviews are visible publicly." />
+      {error ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-900">{error}</p> : null}
+      {notice ? <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</p> : null}
+      <ResourceState loading={resource.loading} error={resource.error} />
+      {!resource.loading && !resource.error && reviews.length === 0 ? <p className="rounded-2xl border border-espresso/10 bg-soft-white p-8 text-sm text-espresso/65">No booking reviews have been submitted yet.</p> : null}
+      <div className="space-y-4">
+        {reviews.map((review) => (
+          <article key={review.id} className="rounded-2xl border border-espresso/10 bg-soft-white p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-rose">{review.serviceName} · Booking {review.bookingId}</p>
+                <h2 className="mt-2 font-heading text-2xl text-espresso">{review.title || 'Customer review'}</h2>
+                <p className="mt-1 text-xs text-espresso/55">{review.authorName} · {'?'.repeat(review.rating)}{'?'.repeat(Math.max(0, 5 - review.rating))} · {review.createdAt ? new Date(review.createdAt).toLocaleDateString() : 'Date not available'}</p>
+              </div>
+              <span className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase ${review.status === 'approved' ? 'bg-emerald-100 text-emerald-900' : review.status === 'rejected' ? 'bg-red-100 text-red-900' : 'bg-amber-100 text-amber-900'}`}>{review.status}</span>
+            </div>
+            <p className="mt-4 whitespace-pre-line text-sm leading-7 text-espresso/75">{review.text}</p>
+            {review.imagePaths.length ? <div className="mt-4 flex flex-wrap gap-3">{review.imagePaths.map((path) => <AdminReviewImage key={path} path={path} />)}</div> : null}
+            {review.status !== 'deleted' ? <div className="mt-5 flex flex-wrap gap-2 border-t border-espresso/10 pt-4">
+              <Button type="button" variant="secondary" onClick={() => void moderate(review, 'approved')} className="min-h-10 px-4 py-2 text-xs">Approve</Button>
+              <Button type="button" variant="secondary" onClick={() => void moderate(review, 'rejected')} className="min-h-10 px-4 py-2 text-xs">Reject</Button>
+              <Button type="button" variant="ghost" onClick={() => void remove(review)} className="min-h-10 px-3 py-2 text-red-900"><Trash2 size={16} aria-label="Delete review" /></Button>
+            </div> : null}
+          </article>
+        ))}
+      </div>
     </div>
   )
 }

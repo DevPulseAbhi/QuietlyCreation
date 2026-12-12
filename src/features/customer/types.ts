@@ -25,6 +25,7 @@ export type CustomerBookingStatusHistoryEntry = {
 export type CustomerBooking = {
   id: string
   serviceName: string
+  serviceId?: string | null
   appointmentDate: string
   preferredDate: string
   preferredTime: string

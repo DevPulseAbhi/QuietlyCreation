@@ -5,6 +5,8 @@ const routes = {
   create: 'api/_lib/createHandler.ts',
   status: 'api/_lib/statusHandler.ts',
   payment: 'api/_lib/paymentHandler.ts',
+  reviewSubmit: 'api/_lib/reviewSubmitHandler.ts',
+  reviewList: 'api/_lib/reviewListHandler.ts',
 }
 
 await build({

@@ -62,7 +62,7 @@ export function ServicesPage() {
         <div className="mt-12 space-y-12">
           {categories.map((category, categoryIndex) => {
             return (
-              <section key={category.id} aria-labelledby={`category-${categoryIndex + 1}`}>
+              <section id={`category-${category.id}`} key={category.id} aria-labelledby={`category-${categoryIndex + 1}`}>
                 <Reveal>
                   <h2 id={`category-${categoryIndex + 1}`} className="mb-5 font-heading text-3xl text-espresso">
                     {category.name}

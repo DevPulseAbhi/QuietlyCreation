@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import { SiteLayout } from './components/layout/SiteLayout'
 import { HomePage } from './pages/public/HomePage'
 import { ContentPage } from './pages/public/ContentPage'
+import { AboutPage } from './pages/public/AboutPage'
 import { ServicesPage } from './pages/public/ServicesPage'
 import { ContactPage } from './pages/public/ContactPage'
 import { GalleryPage } from './pages/public/GalleryPage'
@@ -26,7 +27,7 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="services" element={<ServicesPage />} />
         <Route path="gallery" element={<GalleryPage />} />
-        <Route path="about" element={<ContentPage title="About Quietly Creation" eyebrow="Our Story" />} />
+        <Route path="about" element={<AboutPage />} />
         <Route path="reviews" element={<ContentPage title="Client Reviews" eyebrow="Kind Words" />} />
         <Route path="contact" element={<ContactPage />} />
         <Route path="booking" element={

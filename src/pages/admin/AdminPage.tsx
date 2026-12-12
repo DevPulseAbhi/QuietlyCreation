@@ -6,6 +6,7 @@ import {
   AdminCustomers,
   AdminGallery,
   AdminOverview,
+  AdminReviews,
   AdminServices,
   AdminSettings,
 } from './AdminDashboardSections'
@@ -15,6 +16,7 @@ const adminSections = [
   { to: '/admin/bookings', label: 'Bookings' },
   { to: '/admin/services', label: 'Services' },
   { to: '/admin/gallery', label: 'Gallery' },
+  { to: '/admin/reviews', label: 'Reviews' },
   { to: '/admin/customers', label: 'Customers' },
   { to: '/admin/settings', label: 'Business settings' },
 ]
@@ -78,6 +80,7 @@ export function AdminPage() {
             <Route path="bookings" element={<AdminBookings />} />
             <Route path="services" element={<AdminServices />} />
             <Route path="gallery" element={<AdminGallery />} />
+            <Route path="reviews" element={<AdminReviews />} />
             <Route path="customers" element={<AdminCustomers />} />
             <Route path="settings" element={<AdminSettings />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
