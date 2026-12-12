@@ -222,6 +222,21 @@ function toCustomerBooking(id: string, fields: DocumentFields): CustomerBooking 
   return {
     id,
     serviceId: nullableString(fields, 'serviceId'),
+    services: Array.isArray(fields.servicesSnapshot) ? fields.servicesSnapshot.flatMap((value) => {
+      const service = asDocumentFields(value)
+      const priceSnapshot = service.servicePriceSnapshot
+      if (typeof service.serviceId !== 'string' || typeof service.serviceName !== 'string'
+        || !priceSnapshot || typeof priceSnapshot !== 'object') return []
+      const priceFields = asDocumentFields(priceSnapshot)
+      if (typeof priceFields.amount !== 'number' || typeof priceFields.currency !== 'string') return []
+      return [{
+        id: service.serviceId,
+        name: service.serviceName,
+        priceAmount: priceFields.amount,
+        priceCurrency: priceFields.currency,
+        durationMinutes: typeof service.durationMinutesSnapshot === 'number' ? service.durationMinutesSnapshot : null,
+      }]
+    }) : undefined,
     serviceName: requiredString(fields, 'serviceName'),
     appointmentDate: confirmedDate ?? preferredDate,
     preferredDate,

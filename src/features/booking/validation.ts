@@ -14,8 +14,8 @@ export function validateBookingStep(
 ): BookingErrors {
   const errors: BookingErrors = {}
 
-  if (step === 0 && !services.some((service) => service.id === draft.serviceId)) {
-    errors.serviceId = 'Choose a service from the available menu to continue.'
+  if (step === 0 && (!draft.serviceIds.length || draft.serviceIds.some((id) => !services.some((service) => service.id === id)))) {
+    errors.serviceId = 'Choose at least one service from the available menu to continue.'
   }
 
   if (step === 1) {

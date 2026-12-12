@@ -205,7 +205,7 @@ function requiredBookingId(value: unknown) {
 function bookingRequestFingerprint(input: {
   uid: string
   email: string
-  serviceId: string
+  serviceIds: string[]
   customerName: string
   customerPhone: string
   appointmentDate: string
@@ -270,16 +270,29 @@ export async function createBookingRequest(db: Firestore, user: DecodedIdToken, 
   const data = objectValue(value, 'Booking request')
   requireKeys(
     data,
-    ['bookingId', 'requestToken', 'serviceId', 'customerName', 'customerPhone',
+    ['bookingId', 'requestToken', 'customerName', 'customerPhone',
       'appointmentDate', 'preferredTime', 'homeVisitAddress', 'specialInstructions', 'referenceImagePath', 'paymentMethod'],
-    ['bookingId', 'requestToken', 'serviceId', 'customerName', 'customerPhone',
+    ['bookingId', 'requestToken', 'serviceId', 'serviceIds', 'customerName', 'customerPhone',
       'appointmentDate', 'preferredTime', 'homeVisitAddress', 'specialInstructions', 'referenceImagePath', 'paymentMethod'],
     'Booking request',
   )
 
   const bookingId = requiredBookingId(data.bookingId)
   const requestToken = stringField(data, 'requestToken', 80, 16)
-  const serviceId = stringField(data, 'serviceId', 128)
+  const serviceIds = data.serviceIds === undefined
+    ? [stringField(data, 'serviceId', 128)]
+    : Array.isArray(data.serviceIds) && data.serviceIds.length > 0 && data.serviceIds.length <= 100
+      ? data.serviceIds.map((id) => {
+        if (typeof id !== 'string' || !id.trim() || id.length > 128) {
+          throw new ApiError(400, 'invalid-argument', 'Choose valid services from the current menu.')
+        }
+        return id
+      })
+      : (() => { throw new ApiError(400, 'invalid-argument', 'Choose at least one valid service.') })()
+  if (new Set(serviceIds).size !== serviceIds.length) {
+    throw new ApiError(400, 'invalid-argument', 'Each service can only be selected once.')
+  }
+  const serviceId = serviceIds[0]
   const customerName = stringField(data, 'customerName', 100, 2)
   const customerPhone = stringField(data, 'customerPhone', 30, 7)
   const phoneDigits = customerPhone.replace(/\D/g, '')
@@ -303,12 +316,12 @@ export async function createBookingRequest(db: Firestore, user: DecodedIdToken, 
 
   const bookingRef = db.collection('bookings').doc(bookingId)
   const idempotencyRef = db.collection('bookingIdempotency').doc(bookingId)
-  const serviceRef = db.collection('services').doc(serviceId)
+  const serviceRefs = serviceIds.map((id) => db.collection('services').doc(id))
   const settingsRef = db.collection('settings').doc('public')
   const fingerprint = bookingRequestFingerprint({
     uid: customer.uid,
     email: customer.email,
-    serviceId,
+    serviceIds,
     customerName,
     customerPhone,
     appointmentDate,
@@ -346,19 +359,39 @@ export async function createBookingRequest(db: Firestore, user: DecodedIdToken, 
       throw new ApiError(409, 'already-exists', 'This booking reference is already in use.')
     }
 
-    const [serviceSnapshot, settingsSnapshot] = await Promise.all([
-      transaction.get(serviceRef),
+    const [serviceSnapshots, settingsSnapshot] = await Promise.all([
+      Promise.all(serviceRefs.map((ref) => transaction.get(ref))),
       transaction.get(settingsRef),
     ])
-    const service = serviceSnapshot.data()
-    if (!serviceSnapshot.exists || !service || service.isPublished !== true) {
-      throw new ApiError(409, 'failed-precondition', 'This service is not currently published for booking.')
+    const serviceRecords = serviceSnapshots.map((snapshot, index) => {
+      const service = snapshot.data()
+      if (!snapshot.exists || !service || service.isPublished !== true) {
+        throw new ApiError(409, 'failed-precondition', 'A selected service is not currently published for booking.')
+      }
+      if (typeof service.name !== 'string' || !service.name.trim()) {
+        throw new ApiError(409, 'failed-precondition', 'A selected service has invalid name data.')
+      }
+      return {
+        serviceId: serviceIds[index],
+        serviceName: service.name.trim(),
+        price: parsePrice(service.price),
+        durationMinutes: parseDuration(service.durationMinutes),
+      }
+    })
+    const currency = serviceRecords[0].price.currency
+    if (serviceRecords.some((service) => service.price.currency !== currency)) {
+      throw new ApiError(409, 'failed-precondition', 'Selected services must use the same currency.')
     }
-    if (typeof service.name !== 'string' || !service.name.trim()) {
-      throw new ApiError(409, 'failed-precondition', 'The selected service has invalid name data.')
+    const priceSnapshot = {
+      amount: serviceRecords.reduce((total, service) => total + service.price.amount, 0),
+      currency,
     }
-    const priceSnapshot = parsePrice(service.price)
-    const durationMinutesSnapshot = parseDuration(service.durationMinutes)
+    const durationMinutesSnapshot = serviceRecords.every((service) => service.durationMinutes !== null)
+      ? serviceRecords.reduce((total, service) => total + (service.durationMinutes ?? 0), 0)
+      : null
+    if (durationMinutesSnapshot !== null && durationMinutesSnapshot > 1440) {
+      throw new ApiError(409, 'failed-precondition', 'The combined service duration is too long to book.')
+    }
     const settingsData = settingsSnapshot.data()
     if (!settingsSnapshot.exists || !settingsData
       || settingsData.isPublished !== true
@@ -387,7 +420,14 @@ export async function createBookingRequest(db: Firestore, user: DecodedIdToken, 
       customerEmail: customer.email,
       customerPhone,
       serviceId,
-      serviceName: service.name.trim(),
+      serviceName: serviceRecords.map((service) => service.serviceName).join(' + '),
+      serviceIds,
+      servicesSnapshot: serviceRecords.map((service) => ({
+        serviceId: service.serviceId,
+        serviceName: service.serviceName,
+        servicePriceSnapshot: service.price,
+        durationMinutesSnapshot: service.durationMinutes,
+      })),
       servicePriceSnapshot: priceSnapshot,
       durationMinutesSnapshot,
       appointmentDate,

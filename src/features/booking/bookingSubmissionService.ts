@@ -12,7 +12,7 @@ const acceptedImageTypes = ['image/jpeg', 'image/png', 'image/webp']
 
 type BookingRequestInput = {
   customerId: string
-  service: ServiceCatalogItem
+  services: ServiceCatalogItem[]
   draft: BookingDraft
   attempt: BookingSubmissionAttempt
 }
@@ -39,15 +39,15 @@ export function createBookingSubmissionAttempt(): BookingSubmissionAttempt {
   }
 }
 
-function validateBookingRequest({ customerId, service, draft }: BookingRequestInput) {
+function validateBookingRequest({ customerId, services, draft }: BookingRequestInput) {
   if (!customerId || !firebaseAuth?.currentUser || firebaseAuth.currentUser.uid !== customerId) {
     throw new FirebaseServiceError('Sign in with a valid customer account before requesting a home visit.')
   }
-  if (!service.id || service.isPlaceholder) {
-    throw new FirebaseServiceError('Choose a service from the current menu.')
+  if (!services.length || services.some((service) => !service.id || service.isPlaceholder)) {
+    throw new FirebaseServiceError('Choose at least one service from the current menu.')
   }
-  if (draft.serviceId !== service.id) {
-    throw new FirebaseServiceError('The selected service changed. Please select it again.')
+  if (draft.serviceIds.length !== services.length || services.some((service) => !draft.serviceIds.includes(service.id))) {
+    throw new FirebaseServiceError('The selected services changed. Please select them again.')
   }
   if (draft.customerName.trim().length < 2 || draft.customerName.trim().length > 100) {
     throw new FirebaseServiceError('Your name must be between 2 and 100 characters.')
@@ -96,7 +96,7 @@ export async function submitBookingRequest(input: BookingRequestInput): Promise<
     throw new FirebaseServiceError('Firebase Firestore is not configured.')
   }
 
-  const { customerId, service, draft } = input
+  const { customerId, services, draft } = input
   const { bookingId, requestToken } = input.attempt
   const imagePath = draft.referenceImage
     ? `booking-references/${customerId}/${bookingId}/reference`
@@ -134,7 +134,7 @@ export async function submitBookingRequest(input: BookingRequestInput): Promise<
     const result = await createBookingRequest({
       bookingId,
       requestToken,
-      serviceId: service.id,
+      serviceIds: services.map((service) => service.id),
       paymentMethod: draft.paymentMethod,
       customerName: draft.customerName.trim(),
       customerPhone: draft.phone.trim(),

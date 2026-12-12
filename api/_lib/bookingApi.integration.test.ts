@@ -87,7 +87,7 @@ function bookingPayload(bookingId: string, date: string, preferredTime = '10:00'
   return {
     bookingId,
     requestToken: `test-request-${bookingId}`,
-    serviceId: 'nail-art',
+    serviceIds: ['nail-art'],
     paymentMethod: 'pay_after_service',
     customerName: 'Customer Example',
     customerPhone: '8194018002',
@@ -175,6 +175,19 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     })
+    await adminDb.collection('services').doc('facial').set({
+      categoryId: 'skin-glow',
+      categoryName: 'Skin & Glow',
+      name: 'Facial',
+      description: 'A facial treatment.',
+      durationMinutes: 45,
+      price: { amount: 900, currency: 'INR' },
+      coverImageURL: null,
+      isPublished: true,
+      sortOrder: 2,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
     await adminDb.collection('settings').doc('public').set({
       isPublished: true,
       displayName: 'Quietly Creation',
@@ -213,6 +226,11 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
       serviceId: 'draft-service',
     })
     expect(unpublishedService.statusCode).toBe(409)
+    const invalidSelection = await invoke(createBookingHandler, customerToken, {
+      ...bookingPayload('nnnnnnnnnnnnnnnnnnnn', futureDate(4)),
+      serviceIds: ['nail-art', 'draft-service'],
+    })
+    expect(invalidSelection.statusCode).toBe(409)
     const missingAddress = await invoke(createBookingHandler, customerToken, {
       ...bookingPayload('jjjjjjjjjjjjjjjjjjjj', futureDate(4)),
       homeVisitAddress: null,
@@ -242,6 +260,9 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
     expect(savedBooking).toMatchObject({
       paymentMethod: 'pay_after_service',
       paymentStatus: 'unpaid',
+      serviceIds: ['nail-art'],
+      serviceName: 'Nail Art',
+      durationMinutesSnapshot: 60,
     })
     const repeated = await invoke(createBookingHandler, customerToken, first)
     expect(responseBody(repeated).idempotent).toBe(true)
@@ -251,6 +272,20 @@ describe.skipIf(!isEmulatorRun)('Vercel booking API integration', () => {
     })
     expect(changedDuplicate.statusCode).toBe(409)
     expect((await adminDb.collection('bookings').doc(first.bookingId).get()).data()?.status).toBe('pending')
+    const multi = bookingPayload('oooooooooooooooooooo', futureDate(6), '10:00')
+    const multiCreated = await invoke(createBookingHandler, customerToken, { ...multi, serviceIds: ['nail-art', 'facial'] })
+    expect(multiCreated.statusCode).toBe(200)
+    expect(responseBody(multiCreated).priceSnapshot).toEqual({ amount: 2400, currency: 'INR' })
+    expect((await adminDb.collection('bookings').doc(multi.bookingId).get()).data()).toMatchObject({
+      serviceName: 'Nail Art + Facial',
+      serviceIds: ['nail-art', 'facial'],
+      durationMinutesSnapshot: 105,
+      servicesSnapshot: [
+        { serviceId: 'nail-art', serviceName: 'Nail Art', durationMinutesSnapshot: 60 },
+        { serviceId: 'facial', serviceName: 'Facial', durationMinutesSnapshot: 45 },
+      ],
+      servicePriceSnapshot: { amount: 2400, currency: 'INR' },
+    })
     expect((await invoke(reviewSubmitHandler, customerToken, {
       bookingId: first.bookingId, rating: 5, title: '', text: 'A pending booking cannot be reviewed.',
     })).statusCode).toBe(412)

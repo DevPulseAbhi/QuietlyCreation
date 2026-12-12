@@ -113,7 +113,7 @@ export function CustomerBookingCard({ booking, onRequestCancellation, review, on
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-rose">Home visit request</p>
-          <h3 className="mt-2 font-heading text-2xl text-espresso">{booking.serviceName}</h3>
+          <h3 className="mt-2 font-heading text-2xl text-espresso">{booking.services?.map((service) => service.name).join(' + ') || booking.serviceName}</h3>
         </div>
         <span className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] ${statusStyles[booking.status]}`}>
           {statusLabels[booking.status]}

@@ -221,6 +221,20 @@ function parseAdminBooking(id: string, fields: DocumentData): AdminBooking {
     customerPhone: requiredString(fields, 'customerPhone'),
     serviceId: requiredString(fields, 'serviceId'),
     serviceName: requiredString(fields, 'serviceName'),
+    serviceIds: Array.isArray(fields.serviceIds) ? fields.serviceIds.filter((id): id is string => typeof id === 'string') : undefined,
+    servicesSnapshot: Array.isArray(fields.servicesSnapshot) ? fields.servicesSnapshot.flatMap((value) => {
+      const service = asFields(value, `Booking ${id} service snapshot`)
+      const price = service.servicePriceSnapshot
+      if (typeof service.serviceId !== 'string' || typeof service.serviceName !== 'string' || !price) return []
+      const servicePriceSnapshot = parsePrice(price)
+      if (!servicePriceSnapshot) return []
+      return [{
+        serviceId: service.serviceId,
+        serviceName: service.serviceName,
+        servicePriceSnapshot,
+        durationMinutesSnapshot: typeof service.durationMinutesSnapshot === 'number' ? service.durationMinutesSnapshot : null,
+      }]
+    }) : undefined,
     appointmentDate: requiredString(fields, 'appointmentDate'),
     preferredTime: requiredString(fields, 'preferredTime'),
     homeVisitAddress: parseHomeVisitAddress(fields.homeVisitAddress),

@@ -26,6 +26,7 @@ export type CustomerBooking = {
   id: string
   serviceName: string
   serviceId?: string | null
+  services?: { id: string; name: string; priceAmount: number; priceCurrency: string; durationMinutes: number | null }[]
   appointmentDate: string
   preferredDate: string
   preferredTime: string

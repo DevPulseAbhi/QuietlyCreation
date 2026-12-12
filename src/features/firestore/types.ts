@@ -46,6 +46,13 @@ export type BookingStatusHistoryEntry = {
 export type BookingPaymentStatus = CustomerBookingPaymentStatus
 export type BookingPaymentMethod = CustomerBookingPaymentMethod
 
+export type BookingServiceSnapshot = {
+  serviceId: string
+  serviceName: string
+  servicePriceSnapshot: ServicePrice
+  durationMinutesSnapshot: number | null
+}
+
 export type BookingDocument = {
   customerId: string
   customerName: string
@@ -53,6 +60,8 @@ export type BookingDocument = {
   customerPhone: string
   serviceId: string
   serviceName: string
+  serviceIds?: string[]
+  servicesSnapshot?: BookingServiceSnapshot[]
   appointmentDate: string
   preferredTime: string
   homeVisitAddress?: HomeVisitAddress

@@ -12,6 +12,7 @@ export type BookingPaymentMethod = 'pay_after_service'
 
 export type BookingDraft = {
   serviceId: string
+  serviceIds: string[]
   paymentMethod: BookingPaymentMethod
   appointmentDate: string
   preferredTime: string
@@ -53,6 +54,7 @@ export type BookingErrors = Partial<Record<BookingField, string>>
 export function createEmptyBookingDraft(serviceId = ''): BookingDraft {
   return {
     serviceId,
+    serviceIds: serviceId ? [serviceId] : [],
     paymentMethod: 'pay_after_service',
     appointmentDate: '',
     preferredTime: '',

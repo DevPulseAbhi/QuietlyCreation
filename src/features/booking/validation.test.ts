@@ -23,7 +23,7 @@ describe('booking service selection', () => {
       '2026-01-01',
     )
 
-    expect(errors.serviceId).toBe('Choose a service from the available menu to continue.')
+    expect(errors.serviceId).toBe('Choose at least one service from the available menu to continue.')
   })
 })
 

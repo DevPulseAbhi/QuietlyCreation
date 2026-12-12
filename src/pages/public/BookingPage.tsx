@@ -4,6 +4,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { BookingField } from '../../components/booking/BookingField'
 import { BookingProgress } from '../../components/booking/BookingProgress'
 import { BookingReview } from '../../components/booking/BookingReview'
+import { DatePicker } from '../../components/booking/DatePicker'
+import { TimeSlotPicker } from '../../components/booking/TimeSlotPicker'
 import { Button } from '../../components/common/Button'
 import { Container } from '../../components/common/Container'
 import { ServiceCard } from '../../components/services/ServiceCard'
@@ -26,6 +28,7 @@ import { formatServicePrice } from '../../features/services/formatServicePrice'
 import { getAuthErrorMessage, useAuth } from '../../contexts/AuthContext'
 import { usePublicServices } from '../../hooks/usePublicServices'
 import { canSubmitBookingRequest, usePublicSettings } from '../../hooks/usePublicSettings'
+import type { ServicePrice } from '../../features/services/types'
 
 const nextSteps: Record<BookingStep, BookingStep> = {
   0: 1,
@@ -88,7 +91,14 @@ export function BookingPage() {
   const referenceImageInput = useRef<HTMLInputElement>(null)
   const submissionAttempt = useRef<BookingSubmissionAttempt | null>(null)
   const today = getLocalDateString()
-  const selectedService = services.find((service) => service.id === draft.serviceId)
+  const selectedServices = services.filter((service) => draft.serviceIds.includes(service.id))
+  const totalPrice: ServicePrice | null = selectedServices.length > 0
+    && selectedServices.every((service) => service.price && service.price.currency === selectedServices[0].price?.currency)
+    ? { amount: selectedServices.reduce((total, service) => total + (service.price?.amount ?? 0), 0), currency: selectedServices[0].price!.currency }
+    : null
+  const totalDurationMinutes = selectedServices.length > 0 && selectedServices.every((service) => service.durationMinutes !== null)
+    ? selectedServices.reduce((total, service) => total + (service.durationMinutes ?? 0), 0)
+    : null
   const isServiceAreaListed = settings?.serviceAreas.some((area) =>
     area.locality.trim().toLowerCase() === draft.locality.trim().toLowerCase()
     && area.city.trim().toLowerCase() === draft.city.trim().toLowerCase()
@@ -97,7 +107,9 @@ export function BookingPage() {
 
   useEffect(() => {
     if (requestedServiceId && services.some((service) => service.id === requestedServiceId)) {
-      setDraft((current) => ({ ...current, serviceId: requestedServiceId }))
+      setDraft((current) => current.serviceIds.includes(requestedServiceId)
+        ? current
+        : { ...current, serviceId: requestedServiceId, serviceIds: [...current.serviceIds, requestedServiceId] })
     }
   }, [requestedServiceId, services])
 
@@ -118,6 +130,20 @@ export function BookingPage() {
     setErrors((current) => {
       const next = { ...current }
       delete next[field]
+      return next
+    })
+  }
+
+  function toggleService(serviceId: string) {
+    setDraft((current) => {
+      const serviceIds = current.serviceIds.includes(serviceId)
+        ? current.serviceIds.filter((id) => id !== serviceId)
+        : [...current.serviceIds, serviceId]
+      return { ...current, serviceIds, serviceId: serviceIds[0] ?? '' }
+    })
+    setErrors((current) => {
+      const next = { ...current }
+      delete next.serviceId
       return next
     })
   }
@@ -149,6 +175,13 @@ export function BookingPage() {
       ...validateBookingStep(validationStep, draft, services, today),
     }), {})
 
+    if (settings && (step === 1 || step === 5) && settings.unavailableDates.includes(draft.appointmentDate)) {
+      validationErrors.appointmentDate = 'Choose a date that is not marked unavailable.'
+    }
+    if (settings && (step === 2 || step === 5) && settings.unavailableTimes.includes(`${draft.appointmentDate}T${draft.preferredTime}`)) {
+      validationErrors.preferredTime = 'That time is marked unavailable. Choose another preference.'
+    }
+
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
       return
@@ -156,8 +189,8 @@ export function BookingPage() {
 
     setErrors({})
     if (step === 5) {
-      if (!currentUser || !selectedService) {
-        setSubmissionError('Sign in and select a service before submitting your request.')
+      if (!currentUser || !selectedServices.length) {
+        setSubmissionError('Sign in and select at least one service before submitting your request.')
         return
       }
 
@@ -166,7 +199,7 @@ export function BookingPage() {
         submissionAttempt.current ??= createBookingSubmissionAttempt()
         const result = await submitBookingRequest({
           customerId: currentUser.uid,
-          service: selectedService,
+          services: selectedServices,
           draft,
           attempt: submissionAttempt.current,
         })
@@ -225,7 +258,7 @@ export function BookingPage() {
   }
 
   const stepTitle = [
-    'Choose a service',
+    'Choose your services',
     'Choose a preferred date',
     'Choose a preferred time',
     'Your details',
@@ -234,9 +267,9 @@ export function BookingPage() {
   ][step]
 
   const stepDescription = [
-    'Choose a service for your home visit.',
-    'Choose a preferred date. The date is not reserved until it is approved.',
-    'Enter a time preference only. This is not an available appointment slot.',
+    'Select one or more services. Prices and durations are combined from the published menu.',
+    'Choose a date for your home visit. The date is not reserved until it is approved.',
+    'Choose a time preference. It is not an available appointment slot or a reservation.',
     'Add your contact details and the address where you would like the service.',
     'Add an optional reference image or note for your home visit.',
     'Review your details. Submitting creates a pending request, not a confirmed visit.',
@@ -253,7 +286,7 @@ export function BookingPage() {
               Your request is saved with <strong>Pending approval</strong> status. The requested date and time have not been confirmed. No payment has been taken.
             </p>
             <p className="mt-5 text-sm font-semibold text-espresso">
-              {selectedService?.name ?? 'Requested service'} · {formatServicePrice(submissionResult.priceSnapshot)}
+              {selectedServices.map((service) => service.name).join(' + ') || 'Requested services'} · {formatServicePrice(submissionResult.priceSnapshot)}
             </p>
             {submissionResult.areaReviewRequired ? (
               <p className="mx-auto mt-4 max-w-xl rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
@@ -357,57 +390,68 @@ export function BookingPage() {
                     <ServiceCard
                       key={service.id}
                       service={service}
-                      selected={draft.serviceId === service.id}
-                      onSelect={(serviceId) => updateField('serviceId', serviceId)}
+                      selected={draft.serviceIds.includes(service.id)}
+                      onSelect={toggleService}
                     />
                   ))}
                 </div>
                 {errors.serviceId ? <p className="mt-4 text-sm font-medium text-red-800">{errors.serviceId}</p> : null}
+                {selectedServices.length ? (
+                  <section aria-label="Selected services" className="mt-6 rounded-2xl border border-muted-rose/20 bg-ivory/60 p-4 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-rose">Your selection</p>
+                        <ul className="mt-3 space-y-2">
+                          {selectedServices.map((service) => (
+                            <li key={service.id} className="flex items-center justify-between gap-3 text-sm text-espresso">
+                              <span>{service.name}</span>
+                              <button type="button" onClick={() => toggleService(service.id)} className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-[10px] font-semibold text-espresso/55 transition hover:bg-white hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-rose" aria-label={`Remove ${service.name}`}>
+                                <X size={13} aria-hidden="true" /> Remove
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-right sm:flex sm:gap-6">
+                        <div><dt className="text-[9px] font-bold uppercase tracking-wide text-espresso/45">Combined total</dt><dd className="mt-1 text-sm font-semibold text-espresso">{formatServicePrice(totalPrice) ?? 'Price to be confirmed'}</dd></div>
+                        <div><dt className="text-[9px] font-bold uppercase tracking-wide text-espresso/45">Estimated time</dt><dd className="mt-1 text-sm font-semibold text-espresso">{totalDurationMinutes ? `About ${totalDurationMinutes} min` : 'To be confirmed'}</dd></div>
+                      </dl>
+                    </div>
+                  </section>
+                ) : null}
               </StepPanel>
             ) : null}
 
             {step === 1 ? (
               <StepPanel title={stepTitle} description={stepDescription}>
-                <div className="max-w-md">
-                  <BookingField
-                    id="appointment-date"
-                    name="appointmentDate"
-                    type="date"
-                    label="Preferred appointment date"
-                    min={today}
-                    value={draft.appointmentDate}
-                    onChange={(event) => updateField('appointmentDate', event.currentTarget.value)}
-                    error={errors.appointmentDate}
-                    required
-                  />
-                </div>
+                <DatePicker
+                  value={draft.appointmentDate}
+                  today={today}
+                  unavailableDates={settings?.unavailableDates ?? []}
+                  onChange={(appointmentDate) => {
+                    setDraft((current) => ({ ...current, appointmentDate, preferredTime: '' }))
+                    setErrors((current) => { const next = { ...current }; delete next.appointmentDate; delete next.preferredTime; return next })
+                  }}
+                />
+                {errors.appointmentDate ? <p className="mt-3 text-sm font-medium text-red-800">{errors.appointmentDate}</p> : null}
                 <div role="status" className="mt-6 flex gap-3 rounded-xl bg-ivory px-4 py-4 text-sm leading-6 text-espresso/70">
                   <CalendarDays size={18} className="mt-0.5 shrink-0 text-muted-rose" aria-hidden="true" />
                   <p>This date is a preference only. It is not checked or reserved as an appointment.</p>
                 </div>
-                {draft.appointmentDate && settings?.unavailableDates.includes(draft.appointmentDate) ? (
-                  <p role="status" className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
-                    This date is marked unavailable in the current calendar. You may still send a request, but it will need manual review.
-                  </p>
-                ) : null}
               </StepPanel>
             ) : null}
 
             {step === 2 ? (
               <StepPanel title={stepTitle} description={stepDescription}>
-                <div className="max-w-md">
-                  <BookingField
-                    id="preferred-time"
-                    name="preferredTime"
-                    type="time"
-                    label="Preferred time"
-                    value={draft.preferredTime}
-                    onChange={(event) => updateField('preferredTime', event.currentTarget.value)}
-                    error={errors.preferredTime}
-                    hint="Choose a time preference only. No time slots are being offered or held."
-                    required
-                  />
-                </div>
+                <TimeSlotPicker
+                  date={draft.appointmentDate}
+                  today={today}
+                  value={draft.preferredTime}
+                  durationMinutes={totalDurationMinutes}
+                  settings={settings}
+                  onChange={(preferredTime) => updateField('preferredTime', preferredTime)}
+                />
+                {errors.preferredTime ? <p className="mt-3 text-sm font-medium text-red-800">{errors.preferredTime}</p> : null}
                 <div role="status" className="mt-6 flex gap-3 rounded-xl bg-ivory px-4 py-4 text-sm leading-6 text-espresso/70">
                   <Clock3 size={18} className="mt-0.5 shrink-0 text-muted-rose" aria-hidden="true" />
                   <p>Your preferred time is not reserved. The home visit is scheduled only after Quietly Creation confirms it.</p>
@@ -583,7 +627,9 @@ export function BookingPage() {
               <StepPanel title={stepTitle} description={stepDescription}>
                 <BookingReview
                   draft={draft}
-                  service={selectedService}
+                  services={selectedServices}
+                  totalPrice={totalPrice}
+                  totalDurationMinutes={totalDurationMinutes}
                   onPaymentMethodChange={(paymentMethod) => updateField('paymentMethod', paymentMethod)}
                 />
                 {settingsLoading ? (

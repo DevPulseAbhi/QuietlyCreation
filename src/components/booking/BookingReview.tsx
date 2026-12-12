@@ -6,6 +6,9 @@ import { formatServicePrice } from '../../features/services/formatServicePrice'
 type BookingReviewProps = {
   draft: BookingDraft
   service?: ServiceCatalogItem
+  services?: ServiceCatalogItem[]
+  totalPrice?: { amount: number; currency: string } | null
+  totalDurationMinutes?: number | null
   onPaymentMethodChange: (method: BookingPaymentMethod) => void
 }
 
@@ -22,7 +25,10 @@ function formatDate(value: string) {
   })
 }
 
-export function BookingReview({ draft, service, onPaymentMethodChange }: BookingReviewProps) {
+export function BookingReview({ draft, service, services, totalPrice, totalDurationMinutes, onPaymentMethodChange }: BookingReviewProps) {
+  const selectedServices = services ?? (service ? [service] : [])
+  const combinedPrice = totalPrice ?? service?.price ?? null
+  const combinedDuration = totalDurationMinutes === undefined ? service?.durationMinutes ?? null : totalDurationMinutes
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border border-muted-rose/20 bg-ivory/70 p-5">
@@ -38,16 +44,18 @@ export function BookingReview({ draft, service, onPaymentMethodChange }: Booking
           Service & preferred visit time
         </h3>
         <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-xs text-espresso/55">Requested service</dt>
-            <dd className="mt-1 font-medium text-espresso">{service?.name ?? 'Not selected'}</dd>
+          <div className="sm:col-span-2">
+            <dt className="text-xs text-espresso/55">Selected services</dt>
+            <dd className="mt-2 space-y-1 font-medium text-espresso">
+              {selectedServices.length ? selectedServices.map((item) => <span className="block" key={item.id}>{item.name}</span>) : 'Not selected'}
+            </dd>
           </div>
           <div>
             <dt className="text-xs text-espresso/55">Service duration & price</dt>
             <dd className="mt-1 font-medium text-espresso">
-              {service?.durationMinutes ? `${service.durationMinutes} min` : 'Duration not listed'}
+              {combinedDuration ? `About ${combinedDuration} min` : 'Duration to be confirmed'}
               {' · '}
-              {service ? formatServicePrice(service.price) ?? 'Price not listed' : 'Price not listed'}
+              {formatServicePrice(combinedPrice) ?? 'Price to be confirmed'}
             </dd>
           </div>
           <div>

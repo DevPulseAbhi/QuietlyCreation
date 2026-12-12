@@ -85,7 +85,8 @@ export async function recordOfflinePayment(input: OfflinePaymentInput) {
 export type CreateBookingRequest = {
   bookingId: string
   requestToken: string
-  serviceId: string
+  serviceIds?: string[]
+  serviceId?: string
   paymentMethod: BookingPaymentMethod
   customerName: string
   customerPhone: string
@@ -105,6 +106,7 @@ export type CreateBookingRequest = {
 export type CreateBookingResponse = {
   bookingId: string
   priceSnapshot: { amount: number; currency: 'INR' }
+  durationMinutesSnapshot?: number | null
   areaReviewRequired: boolean
   scheduleReviewRequired: boolean
   idempotent: boolean

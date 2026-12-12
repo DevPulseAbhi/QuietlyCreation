@@ -123,7 +123,7 @@ function BookingSummary({ booking }: { booking: AdminBooking }) {
   return (
     <div className="grid gap-3 text-sm sm:grid-cols-2">
       <p><span className="text-espresso/50">Customer:</span> <strong className="font-semibold">{booking.customerName}</strong></p>
-      <p><span className="text-espresso/50">Service:</span> <strong className="font-semibold">{booking.serviceName}</strong></p>
+      <p><span className="text-espresso/50">Service:</span> <strong className="font-semibold">{booking.servicesSnapshot?.map((service) => service.serviceName).join(' + ') || booking.serviceName}</strong></p>
       <p><span className="text-espresso/50">Preferred date:</span> {booking.appointmentDate}</p>
       <p><span className="text-espresso/50">Preferred time:</span> {booking.preferredTime}</p>
       <p className="sm:col-span-2">
