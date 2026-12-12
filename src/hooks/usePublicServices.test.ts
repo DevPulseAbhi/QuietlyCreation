@@ -1,29 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { bookingServices } from '../data/services'
 import { mergePublishedServices, type PublicService } from './usePublicServices'
 
+function service(overrides: Partial<PublicService> = {}): PublicService {
+  return {
+    id: 'current-service',
+    categoryId: 'beauty-services',
+    categoryName: 'Beauty Services',
+    name: 'Admin service',
+    description: 'Configured in the admin service manager.',
+    durationMinutes: null,
+    price: null,
+    coverImageURL: null,
+    isPlaceholder: false,
+    ...overrides,
+  }
+}
+
 describe('public service catalog', () => {
-  it('shows only published Firestore services while reusing local images for known service IDs', () => {
-    const updatedNailArt: PublicService = {
-      ...bookingServices[0],
-      name: 'Published Nail Art Menu',
-      price: { amount: 1750, currency: 'INR' },
-      coverImageURL: null,
-    }
-    const customService: PublicService = {
-      ...bookingServices[0],
-      id: 'custom-service',
-      name: 'Custom Service',
-      price: { amount: 2500, currency: 'INR' },
-    }
+  it('normalizes the known legacy category without changing service data', () => {
+    expect(mergePublishedServices([service()])).toEqual([
+      service({ categoryId: 'beauty-essentials', categoryName: 'Beauty Essentials' }),
+    ])
+  })
 
-    const services = mergePublishedServices([updatedNailArt, customService])
-
-    expect(services.map((service) => service.id)).toEqual(['nail-art', 'custom-service'])
-    expect(services[0]).toMatchObject({
-      name: 'Published Nail Art Menu',
-      price: { amount: 1750, currency: 'INR' },
-      coverImageURL: bookingServices[0].coverImageURL,
-    })
+  it('maps category IDs to the seven menu categories', () => {
+    expect(mergePublishedServices([
+      service({ id: 'nails', categoryId: 'nail-studio' }),
+      service({ id: 'skin', categoryId: 'facial', categoryName: 'Facial' }),
+      service({ id: 'mehndi', categoryId: 'mehandi' }),
+    ]).map(({ categoryId, categoryName }) => [categoryId, categoryName])).toEqual([
+      ['nail-studio', 'Nail Studio'],
+      ['skin-glow', 'Skin & Glow'],
+      ['mehndi-art', 'Mehndi Art'],
+    ])
   })
 })

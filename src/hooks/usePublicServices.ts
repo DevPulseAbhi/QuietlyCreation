@@ -2,29 +2,25 @@ import { useEffect, useState } from 'react'
 import type { ServiceCatalogItem } from '../features/services/types'
 import { subscribePublishedServices } from '../features/firestore/firestoreService'
 import { firestoreDb } from '../lib/firebase'
-import { bookingServices } from '../data/services'
+import { resolveServiceCategory } from '../features/services/serviceCategories'
 
 export type PublicService = ServiceCatalogItem & { coverImageURL: string | null }
 
 export function mergePublishedServices(publishedServices: PublicService[]) {
-  const catalogById = new Map(bookingServices.map((service) => [service.id, service]))
-  return publishedServices.map((service) => ({
-    ...catalogById.get(service.id),
-    ...service,
-    coverImageURL: service.coverImageURL ?? catalogById.get(service.id)?.coverImageURL ?? null,
-  }))
+  return publishedServices.map((service) => {
+    const category = resolveServiceCategory(service.categoryId, service.categoryName)
+    return { ...service, categoryId: category.id, categoryName: category.name }
+  })
 }
 
 export function usePublicServices() {
-  const [services, setServices] = useState<PublicService[]>(() =>
-    bookingServices,
-  )
+  const [services, setServices] = useState<PublicService[]>([])
   const [loading, setLoading] = useState(Boolean(firestoreDb))
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!firestoreDb) {
-      setServices(bookingServices)
+      setServices([])
       setLoading(false)
       return
     }

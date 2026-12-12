@@ -7,13 +7,6 @@ import { Container } from '../../components/common/Container'
 import { Reveal } from '../../components/common/Reveal'
 import { SectionHeading } from '../../components/common/SectionHeading'
 import { GalleryPreviewCard } from '../../components/home/GalleryPreviewCard'
-import { ServicePreviewCard } from '../../components/home/ServicePreviewCard'
-
-const servicePreviews = [
-  'Confirmed service names and descriptions will be added here.',
-  'Service timings and pricing will be published once confirmed.',
-  'Availability will be shared when the menu is ready.',
-]
 
 const galleryReferences = [
   {
@@ -134,19 +127,6 @@ export function HomePage() {
               Explore services <ArrowRight size={16} aria-hidden="true" />
             </Button>
           </Reveal>
-          <div className="mt-12 rounded-2xl border border-muted-rose/20 bg-ivory/70 px-5 py-4 text-sm leading-6 text-espresso/70">
-            <span className="font-semibold text-muted-rose">Menu preview:</span> These cards are placeholders, not a confirmed list of services.
-          </div>
-          <div className="mt-5 grid gap-4 md:grid-cols-3">
-            {servicePreviews.map((description, index) => (
-              <ServicePreviewCard
-                key={description}
-                index={index + 1}
-                description={description}
-                delay={index * 0.08}
-              />
-            ))}
-          </div>
         </Container>
       </section>
 

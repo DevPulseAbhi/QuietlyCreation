@@ -4,10 +4,16 @@ import { Container } from '../../components/common/Container'
 import { Reveal } from '../../components/common/Reveal'
 import { ServiceCard } from '../../components/services/ServiceCard'
 import { usePublicServices } from '../../hooks/usePublicServices'
+import { serviceCategories } from '../../features/services/serviceCategories'
 
 export function ServicesPage() {
   const { services, loading, error } = usePublicServices()
-  const categories = Array.from(new Set(services.map((service) => service.categoryId)))
+  const categories = serviceCategories
+    .map((category) => ({
+      ...category,
+      services: services.filter((service) => service.categoryId === category.id),
+    }))
+    .filter((category) => category.services.length > 0)
 
   return (
     <section className="min-h-[70vh] bg-ivory pb-24 pt-14 sm:pb-32 sm:pt-20">
@@ -54,19 +60,16 @@ export function ServicesPage() {
         ) : null}
 
         <div className="mt-12 space-y-12">
-          {categories.map((categoryId, categoryIndex) => {
-            const categoryServices = services.filter((service) => service.categoryId === categoryId)
-            const categoryName = categoryServices[0]?.categoryName ?? 'Services'
-
+          {categories.map((category, categoryIndex) => {
             return (
-              <section key={categoryId} aria-labelledby={`category-${categoryIndex + 1}`}>
+              <section key={category.id} aria-labelledby={`category-${categoryIndex + 1}`}>
                 <Reveal>
                   <h2 id={`category-${categoryIndex + 1}`} className="mb-5 font-heading text-3xl text-espresso">
-                    {categoryName}
+                    {category.name}
                   </h2>
                 </Reveal>
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
-                  {categoryServices.map((service, index) => (
+                  {category.services.map((service, index) => (
                     <Reveal key={service.id} delay={index * 0.06}>
                       <ServiceCard service={service} />
                     </Reveal>

@@ -27,10 +27,10 @@ import {
 import {
   createService,
   deleteService,
-  seedInitialServices,
   updateService,
 } from '../../features/services/serviceManagementService'
 import type { ServiceInput } from '../../features/services/serviceSchema'
+import { resolveServiceCategory, serviceCategories } from '../../features/services/serviceCategories'
 import { formatServicePrice } from '../../features/services/formatServicePrice'
 import { firebaseStorage } from '../../lib/firebase'
 
@@ -594,9 +594,10 @@ type ServiceFormState = {
 }
 
 function blankServiceForm(sortOrder = 0): ServiceFormState {
+  const defaultCategory = serviceCategories[0]
   return {
-    categoryId: 'beauty-services',
-    categoryName: 'Beauty Services',
+    categoryId: defaultCategory.id,
+    categoryName: defaultCategory.name,
     name: '',
     description: '',
     price: '',
@@ -608,9 +609,10 @@ function blankServiceForm(sortOrder = 0): ServiceFormState {
 }
 
 function serviceFormFromRecord(service: AdminService): ServiceFormState {
+  const category = resolveServiceCategory(service.categoryId, service.categoryName)
   return {
-    categoryId: service.categoryId,
-    categoryName: service.categoryName,
+    categoryId: category.id,
+    categoryName: category.name,
     name: service.name,
     description: service.description,
     price: service.price ? String(service.price.amount) : '',
@@ -641,7 +643,6 @@ export function AdminServices() {
   const [form, setForm] = useState(() => blankServiceForm())
   const [editingId, setEditingId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [seeding, setSeeding] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -705,28 +706,12 @@ export function AdminServices() {
     }
   }
 
-  async function handleSeedCatalog() {
-    setSeeding(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const result = await seedInitialServices()
-      setNotice(result.createdIds.length
-        ? `Published ${result.createdIds.length} catalog service${result.createdIds.length === 1 ? '' : 's'}. Existing services were left unchanged.`
-        : 'The catalog services already exist. No documents were changed.')
-    } catch (seedError) {
-      setError(seedError instanceof Error ? seedError.message : 'Unable to seed the service catalog.')
-    } finally {
-      setSeeding(false)
-    }
-  }
-
   return (
     <div>
       <SectionTitle
         eyebrow="Customer-facing menu"
         title="Service management"
-        description="Manage published Firestore services and add new offerings to the customer menu. The four core catalog services remain available from the local catalog."
+        description="Manage published Firestore services and assign each offering to a customer menu category."
       />
       {error ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-900">{error}</p> : null}
       {notice ? <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</p> : null}
@@ -737,8 +722,12 @@ export function AdminServices() {
         </div>
         <form onSubmit={handleSubmit} className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-semibold">Service name<input required maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
-          <label className="text-xs font-semibold">Category name<input required maxLength={100} value={form.categoryName} onChange={(event) => setForm({ ...form, categoryName: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
-          <label className="text-xs font-semibold">Category ID<input required maxLength={80} value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
+          <label className="text-xs font-semibold">Category<select required value={form.categoryId} onChange={(event) => {
+            const category = serviceCategories.find((option) => option.id === event.currentTarget.value)
+            if (category) setForm({ ...form, categoryId: category.id, categoryName: category.name })
+          }} className={`${inputClassName} mt-2`}>
+            {serviceCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+          </select></label>
           <label className="text-xs font-semibold">Price (INR)<input type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
           <label className="text-xs font-semibold">Duration in minutes (optional)<input type="number" min="1" max="1440" step="1" value={form.durationMinutes} onChange={(event) => setForm({ ...form, durationMinutes: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
           <label className="text-xs font-semibold">Display order<input type="number" min="0" step="1" value={form.sortOrder} onChange={(event) => setForm({ ...form, sortOrder: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
@@ -762,11 +751,8 @@ export function AdminServices() {
         <section className="rounded-2xl border border-dashed border-espresso/20 bg-soft-white p-8 text-center">
           <h3 className="font-heading text-2xl text-espresso">Your service menu is ready to set up</h3>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-espresso/65">
-            Seed the four services from the existing customer catalog, or create a service above. Seeding uses stable IDs and never overwrites existing documents.
+            Create a service above, then publish it to make it available on the customer menu. Existing booking records are not changed.
           </p>
-          <Button type="button" disabled={seeding} onClick={() => void handleSeedCatalog()} className="mt-5 disabled:opacity-60">
-            {seeding ? 'Seeding catalog…' : 'Seed the four catalog services'}
-          </Button>
         </section>
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
