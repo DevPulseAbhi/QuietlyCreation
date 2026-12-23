@@ -116,12 +116,14 @@ service cloud.firestore {
       return data.keys().hasAll([
           'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
           'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
-          'isBookingOpen', 'unavailableTimes', 'travelBufferMinutes', 'updatedAt'
+          'isBookingOpen', 'unavailableTimes', 'travelBufferMinutes', 'updatedAt',
+          'whatsapp', 'contactAddress', 'socialLinks'
         ])
         && data.keys().hasOnly([
           'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
           'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
-          'isBookingOpen', 'unavailableTimes', 'travelBufferMinutes', 'updatedAt'
+          'isBookingOpen', 'unavailableTimes', 'travelBufferMinutes', 'updatedAt',
+          'whatsapp', 'contactAddress', 'socialLinks'
         ])
         && data.isPublished is bool
         && data.displayName is string
@@ -145,8 +147,11 @@ service cloud.firestore {
         && data.unavailableTimes is list
         && data.unavailableTimes.size() <= 500
         && data.travelBufferMinutes is int
-        && data.travelBufferMinutes >= 120
+        && data.travelBufferMinutes >= 180
         && data.travelBufferMinutes <= 1440
+        && data.whatsapp is string && data.whatsapp.size() <= 30
+        && data.contactAddress is string && data.contactAddress.size() <= 500
+        && data.socialLinks is map && data.socialLinks.size() <= 10
         && data.serviceAreas is list
         && data.serviceAreas.size() <= 200
         && data.isBookingOpen is bool
@@ -291,7 +296,8 @@ service cloud.firestore {
               && resource.data.keys().hasOnly([
                 'isPublished', 'displayName', 'contactPerson', 'phone', 'email',
                 'businessHours', 'availableTimes', 'unavailableDates', 'serviceAreas',
-                'isBookingOpen', 'unavailableTimes', 'travelBufferMinutes', 'updatedAt'
+                'isBookingOpen', 'unavailableTimes', 'travelBufferMinutes', 'updatedAt',
+                'whatsapp', 'contactAddress', 'socialLinks'
               ]))));
       allow list: if false;
       allow create, update: if isAdmin()

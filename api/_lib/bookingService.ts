@@ -114,7 +114,7 @@ function parseServiceAreas(value: unknown): HomeVisitServiceArea[] {
 
 function parseSettings(value: Data | undefined): BusinessSettings {
   if (!value) {
-    return { isBookingOpen: true, businessHours: {}, unavailableDates: [], unavailableTimes: [], serviceAreas: [], travelBufferMinutes: 120 }
+    return { isBookingOpen: true, businessHours: {}, unavailableDates: [], unavailableTimes: [], serviceAreas: [], travelBufferMinutes: 180 }
   }
   const rawHours = value.businessHours ?? {}
   if (typeof rawHours !== 'object' || rawHours === null || Array.isArray(rawHours)) {
@@ -138,10 +138,11 @@ function parseSettings(value: Data | undefined): BusinessSettings {
     || !isValidDateKey(time.slice(0, 10)) || !isValidTimeKey(time.slice(11)))) {
     throw new ApiError(412, 'failed-precondition', 'Configured unavailable times are invalid.')
   }
-  const travelBufferMinutes = value.travelBufferMinutes ?? 120
-  if (!Number.isInteger(travelBufferMinutes) || travelBufferMinutes < 120 || travelBufferMinutes > 1440) {
-    throw new ApiError(412, 'failed-precondition', 'Configured travel buffer must be at least 120 minutes.')
+  const storedBuffer = value.travelBufferMinutes ?? 180
+  if (!Number.isInteger(storedBuffer) || storedBuffer < 0 || storedBuffer > 1440) {
+    throw new ApiError(412, 'failed-precondition', 'Configured appointment buffer is invalid.')
   }
+  const travelBufferMinutes = Math.max(180, storedBuffer)
   if (value.isBookingOpen !== undefined && typeof value.isBookingOpen !== 'boolean') {
     throw new ApiError(412, 'failed-precondition', 'The booking request setting is invalid.')
   }
@@ -412,6 +413,9 @@ export async function createBookingRequest(db: Firestore, user: DecodedIdToken, 
       durationMinutesSnapshot,
       settings.unavailableTimes.includes(`${appointmentDate}T${preferredTime}`) ? [preferredTime] : [],
     )
+    if (scheduleReviewRequired) {
+      throw new ApiError(412, 'failed-precondition', 'The selected appointment time is outside the configured working days or hours, blocked, or too short for the combined service duration.')
+    }
     const now = Timestamp.now()
 
     transaction.create(bookingRef, {
@@ -596,8 +600,8 @@ export async function updateBookingStatus(db: Firestore, user: DecodedIdToken, v
 
       for (const [date, entries] of reservationsByDate) {
         const offset = dateOffset(date, lockDate)
-        if (Object.values(entries).some((existing) => reservationsConflict(candidate as BookingReservation, existing, 0, offset, settings?.travelBufferMinutes ?? 120))) {
-          throw new ApiError(409, 'already-exists', 'This time conflicts with a confirmed home visit or its 120-minute travel buffer.')
+        if (Object.values(entries).some((existing) => reservationsConflict(candidate as BookingReservation, existing, 0, offset, settings?.travelBufferMinutes ?? 180))) {
+          throw new ApiError(409, 'already-exists', 'This time conflicts with a confirmed home visit or its configured appointment buffer.')
         }
       }
 
@@ -629,8 +633,8 @@ export async function updateBookingStatus(db: Firestore, user: DecodedIdToken, v
           throw new ApiError(409, 'failed-precondition', 'A legacy confirmed booking has no valid time; review it before confirming another visit.')
         }
         const legacyReservation = makeReservation(legacy.id, startTime ?? '00:00', duration)
-        if (reservationsConflict(candidate, legacyReservation, 0, dateOffset(date, lockDate), settings?.travelBufferMinutes ?? 120)) {
-          throw new ApiError(409, 'already-exists', 'A legacy booking conflicts with this visit or its 120-minute travel buffer.')
+        if (reservationsConflict(candidate, legacyReservation, 0, dateOffset(date, lockDate), settings?.travelBufferMinutes ?? 180)) {
+          throw new ApiError(409, 'already-exists', 'A legacy booking conflicts with this visit or its configured appointment buffer.')
         }
       }
 
@@ -644,7 +648,7 @@ export async function updateBookingStatus(db: Firestore, user: DecodedIdToken, v
               makeReservation(legacyBookingId, '00:00', null),
               0,
               dateOffset(date, lockDate),
-              settings?.travelBufferMinutes ?? 120,
+              settings?.travelBufferMinutes ?? 180,
             )) {
               throw new ApiError(409, 'already-exists', 'A legacy booking slot conflicts with this visit.')
             }

@@ -1021,12 +1021,15 @@ export function AdminSettings() {
     contactPerson: '',
     phone: '',
     email: '',
+    whatsapp: '',
+    contactAddress: '',
+    socialLinks: {},
     address: '',
     businessHours: {},
     availableTimes: [],
     unavailableDates: [],
     unavailableTimes: [],
-    travelBufferMinutes: 120,
+    travelBufferMinutes: 180,
     serviceAreas: [],
     isBookingOpen: true,
   })
@@ -1085,6 +1088,9 @@ export function AdminSettings() {
             <label className="text-xs font-semibold">Contact person<input maxLength={120} value={form.contactPerson} onChange={(event) => setForm({ ...form, contactPerson: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
             <label className="text-xs font-semibold">Phone<input maxLength={30} value={form.phone} onChange={(event) => setForm({ ...form, phone: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
             <label className="text-xs font-semibold">Email<input type="email" maxLength={254} value={form.email} onChange={(event) => setForm({ ...form, email: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
+            <label className="text-xs font-semibold">WhatsApp number<input maxLength={30} value={form.whatsapp} onChange={(event) => setForm({ ...form, whatsapp: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
+            <label className="text-xs font-semibold">Public contact address<input maxLength={500} value={form.contactAddress} onChange={(event) => setForm({ ...form, contactAddress: event.currentTarget.value })} className={`${inputClassName} mt-2`} /></label>
+            {['instagram', 'facebook', 'website'].map((network) => <label key={network} className="text-xs font-semibold capitalize">{network} link<input type="url" maxLength={2048} value={form.socialLinks[network] ?? ''} onChange={(event) => setForm({ ...form, socialLinks: { ...form.socialLinks, [network]: event.currentTarget.value } })} className={`${inputClassName} mt-2`} /></label>)}
             <label className="text-xs font-semibold sm:col-span-2">
               Private business address (admin only; not shown publicly)
               <textarea maxLength={500} rows={2} value={form.address} onChange={(event) => setForm({ ...form, address: event.currentTarget.value })} className={`${inputClassName} mt-2`} />
@@ -1114,11 +1120,11 @@ export function AdminSettings() {
             <label htmlFor="unavailable-times" className="text-xs font-semibold">Blocked date and time preferences (comma-separated YYYY-MM-DDTHH:MM)
               <input id="unavailable-times" value={unavailableTimesText} onChange={(event) => setUnavailableTimesText(event.currentTarget.value)} className={`${inputClassName} mt-2`} placeholder="2030-01-05T12:00, 2030-01-05T15:30" />
             </label>
-            <label className="text-xs font-semibold">Minimum gap between home visits (minutes)
-              <input type="number" min={120} max={1440} step={1} value={form.travelBufferMinutes} onChange={(event) => setForm({ ...form, travelBufferMinutes: Number(event.currentTarget.value) })} className={`${inputClassName} mt-2`} />
+            <label className="text-xs font-semibold">Minimum appointment buffer (minutes)
+              <input type="number" min={180} max={1440} step={1} value={form.travelBufferMinutes} onChange={(event) => setForm({ ...form, travelBufferMinutes: Number(event.currentTarget.value) })} className={`${inputClassName} mt-2`} />
             </label>
           </div>
-          <p className="mt-2 text-xs leading-5 text-espresso/55">The 120-minute minimum includes a 90-minute travel allowance and a 30-minute contingency. Increase it when needed; this does not calculate route feasibility.</p>
+          <p className="mt-2 text-xs leading-5 text-espresso/55">Appointments are separated by this buffer after the full combined duration of all selected services. The default is 3 hours.</p>
 
           <div className="mt-7">
             <label htmlFor="service-areas" className="text-xs font-semibold">Serviceable localities and pincodes (one per line)</label>

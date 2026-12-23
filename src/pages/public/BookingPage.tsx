@@ -104,6 +104,16 @@ export function BookingPage() {
     && area.city.trim().toLowerCase() === draft.city.trim().toLowerCase()
     && area.pincodes.includes(draft.pincode.trim()),
   ) ?? false
+  const scheduleAllowed = (() => {
+    if (!settings || !/^\d{4}-\d{2}-\d{2}$/.test(draft.appointmentDate) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.preferredTime)) return true
+    const day = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date(`${draft.appointmentDate}T00:00:00Z`).getUTCDay()]
+    const hours = settings.businessHours[day]
+    const match = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/.exec(hours ?? '')
+    if (!match || settings.unavailableDates.includes(draft.appointmentDate)) return false
+    const start = Number(draft.preferredTime.slice(0, 2)) * 60 + Number(draft.preferredTime.slice(3))
+    const close = Number(match[3]) * 60 + Number(match[4])
+    return start >= Number(match[1]) * 60 + Number(match[2]) && totalDurationMinutes !== null && start + totalDurationMinutes <= close
+  })()
 
   useEffect(() => {
     if (requestedServiceId && services.some((service) => service.id === requestedServiceId)) {
@@ -180,6 +190,9 @@ export function BookingPage() {
     }
     if (settings && (step === 2 || step === 5) && settings.unavailableTimes.includes(`${draft.appointmentDate}T${draft.preferredTime}`)) {
       validationErrors.preferredTime = 'That time is marked unavailable. Choose another preference.'
+    }
+    if (settings && (step === 2 || step === 5) && !scheduleAllowed) {
+      validationErrors.preferredTime = 'Choose a working day and time that fits the combined duration of your selected services.'
     }
 
     if (Object.keys(validationErrors).length > 0) {

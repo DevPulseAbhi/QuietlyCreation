@@ -3,20 +3,14 @@ import { Container } from '../../components/common/Container'
 import { Reveal } from '../../components/common/Reveal'
 import { usePublicSettings } from '../../hooks/usePublicSettings'
 
-const defaultContact = {
-  contactPerson: 'Srishti Deshwal',
-  phone: '8194018002',
-  email: 'srishtideshwal99@gmail.com',
-}
-
 const fieldClassName =
   'mt-2 w-full rounded-2xl border border-espresso/15 bg-ivory/55 px-4 py-3.5 text-sm text-espresso outline-none transition placeholder:text-espresso/40 focus:border-muted-rose focus:ring-2 focus:ring-muted-rose/20'
 
 export function ContactPage() {
   const { settings, error: settingsError } = usePublicSettings()
-  const contactPerson = settings ? settings.contactPerson : defaultContact.contactPerson
-  const phone = settings ? settings.phone : defaultContact.phone
-  const email = settings ? settings.email : defaultContact.email
+  const contactPerson = settings?.contactPerson ?? ''
+  const phone = settings?.phone ?? ''
+  const email = settings?.email ?? ''
   return (
     <section
       aria-labelledby="contact-heading"
@@ -96,6 +90,9 @@ export function ContactPage() {
                     </div>
                   </div>
                 </div>
+                {settings?.whatsapp ? <a className="mt-3 block text-sm underline" href={`https://wa.me/${settings.whatsapp.replace(/\D/g, '')}`}>WhatsApp: {settings.whatsapp}</a> : null}
+                {settings?.contactAddress ? <address className="mt-3 whitespace-pre-line text-sm not-italic">{settings.contactAddress}</address> : null}
+                <div className="mt-4 flex flex-wrap gap-4 text-sm">{Object.entries(settings?.socialLinks ?? {}).filter(([, url]) => !!url).map(([name, url]) => <a key={name} href={url} target="_blank" rel="noreferrer" className="capitalize underline">{name}</a>)}</div>
               </div>
             </section>
           </Reveal>

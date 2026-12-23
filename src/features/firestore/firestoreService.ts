@@ -471,6 +471,9 @@ export type PublicBusinessSettings = {
   contactPerson: string
   phone: string
   email: string
+  whatsapp: string
+  contactAddress: string
+  socialLinks: Record<string, string>
   businessHours: Record<string, string>
   availableTimes: string[]
   unavailableDates: string[]
@@ -528,6 +531,9 @@ function parsePublicSettings(fields: DocumentFields): PublicBusinessSettings | n
     contactPerson: nullableString(fields, 'contactPerson') ?? '',
     phone: nullableString(fields, 'phone') ?? '',
     email: nullableString(fields, 'email') ?? '',
+    whatsapp: nullableString(fields, 'whatsapp') ?? '',
+    contactAddress: nullableString(fields, 'contactAddress') ?? '',
+    socialLinks: asDocumentFields(fields.socialLinks) as Record<string, string>,
     businessHours: normalizedHours,
     availableTimes,
     unavailableDates,

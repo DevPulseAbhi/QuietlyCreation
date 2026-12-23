@@ -122,7 +122,7 @@ function parseServiceAreas(value: unknown): HomeVisitServiceArea[] {
 
 function parseSettings(value: Data | undefined): BusinessSettings {
   if (!value) {
-    return { isBookingOpen: true, businessHours: {}, unavailableDates: [], unavailableTimes: [], serviceAreas: [], travelBufferMinutes: 120 }
+    return { isBookingOpen: true, businessHours: {}, unavailableDates: [], unavailableTimes: [], serviceAreas: [], travelBufferMinutes: 180 }
   }
   const rawHours = value.businessHours ?? {}
   if (typeof rawHours !== 'object' || rawHours === null || Array.isArray(rawHours)) {
@@ -147,10 +147,11 @@ function parseSettings(value: Data | undefined): BusinessSettings {
     || !isValidDateKey(time.slice(0, 10)) || !isValidTimeKey(time.slice(11)))) {
     throw new HttpsError('failed-precondition', 'Configured unavailable times are invalid.')
   }
-  const travelBufferMinutes = value.travelBufferMinutes ?? 120
-  if (!Number.isInteger(travelBufferMinutes) || travelBufferMinutes < 120 || travelBufferMinutes > 1440) {
-    throw new HttpsError('failed-precondition', 'Configured travel buffer must be at least 120 minutes.')
+  const storedBuffer = value.travelBufferMinutes ?? 180
+  if (!Number.isInteger(storedBuffer) || storedBuffer < 0 || storedBuffer > 1440) {
+    throw new HttpsError('failed-precondition', 'Configured appointment buffer is invalid.')
   }
+  const travelBufferMinutes = Math.max(180, storedBuffer)
   if (value.isBookingOpen !== undefined && typeof value.isBookingOpen !== 'boolean') {
     throw new HttpsError('failed-precondition', 'The booking request setting is invalid.')
   }
@@ -374,6 +375,9 @@ export const createBookingRequest = onCall({ region: 'asia-south1' }, async (req
         durationMinutesSnapshot,
         settings.unavailableTimes.includes(`${appointmentDate}T${preferredTime}`) ? [preferredTime] : [],
       )
+      if (scheduleReviewRequired) {
+        throw new HttpsError('failed-precondition', 'Choose a working day and time that fits the full service duration and configured business hours.')
+      }
       const now = Timestamp.now()
 
       transaction.create(bookingRef, {
@@ -575,7 +579,7 @@ export const updateBookingStatus = onCall({ region: 'asia-south1' }, async (requ
         } catch (error) {
           throw new HttpsError('failed-precondition', getErrorMessage(error))
         }
-        if (Object.values(reservationEntries).some((existing) => reservationsConflict(candidate, existing, 0, 0, settings?.travelBufferMinutes ?? 120))) {
+        if (Object.values(reservationEntries).some((existing) => reservationsConflict(candidate, existing, 0, 0, settings?.travelBufferMinutes ?? 180))) {
           throw new HttpsError('already-exists', 'This time overlaps an already confirmed home visit.')
         }
         reservationEntries[bookingId] = candidate

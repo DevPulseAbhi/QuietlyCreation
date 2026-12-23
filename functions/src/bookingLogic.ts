@@ -29,7 +29,7 @@ export type BookingReservation = {
   exclusiveDay: boolean
 }
 
-export const MINIMUM_HOME_VISIT_BUFFER_MINUTES = 120
+export const MINIMUM_HOME_VISIT_BUFFER_MINUTES = 180
 
 const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 

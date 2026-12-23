@@ -40,22 +40,22 @@ describe('home-visit booking validation', () => {
 })
 
 describe('confirmation conflict prevention', () => {
-  it('enforces a 120-minute home-visit buffer between appointments', () => {
+  it('enforces a 180-minute appointment buffer between appointments', () => {
     const first = makeReservation('first', '10:00', 60)
     expect(reservationsConflict(first, makeReservation('overlap', '10:30', 30))).toBe(true)
-    expect(reservationsConflict(first, makeReservation('too-soon', '12:59', 30))).toBe(true)
-    expect(reservationsConflict(first, makeReservation('buffered', '13:00', 30))).toBe(false)
+    expect(reservationsConflict(first, makeReservation('too-soon', '13:59', 30))).toBe(true)
+    expect(reservationsConflict(first, makeReservation('buffered', '14:00', 30))).toBe(false)
   })
 
   it('supports a larger admin-configured buffer and blocked time preferences', () => {
-    expect(reservationsConflict(makeReservation('a', '10:00', 60), makeReservation('b', '13:00', 60), 0, 0, 180)).toBe(true)
+    expect(reservationsConflict(makeReservation('a', '10:00', 60), makeReservation('b', '13:00', 60), 0, 0, 240)).toBe(true)
     expect(isWithinConfiguredHours('2027-01-04', '12:00', { monday: '09:00-18:00' }, [], 60, ['12:00'])).toBe(false)
   })
 
   it('applies the home-visit buffer across midnight', () => {
     const lateVisit = makeReservation('late', '22:00', 60)
-    expect(reservationsConflict(lateVisit, makeReservation('early', '00:59', 30), 0, 1)).toBe(true)
-    expect(reservationsConflict(lateVisit, makeReservation('buffered', '01:00', 30), 0, 1)).toBe(false)
+    expect(reservationsConflict(lateVisit, makeReservation('early', '01:59', 30), 0, 1)).toBe(true)
+    expect(reservationsConflict(lateVisit, makeReservation('buffered', '02:00', 30), 0, 1)).toBe(false)
   })
 
   it('honors a larger configured buffer and preserves its nonconflicting boundary', () => {

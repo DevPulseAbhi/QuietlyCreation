@@ -47,6 +47,9 @@ export type BusinessSettings = {
   contactPerson: string
   phone: string
   email: string
+  whatsapp: string
+  contactAddress: string
+  socialLinks: Record<string, string>
   address: string
   businessHours: Record<string, string>
   availableTimes: string[]
@@ -351,8 +354,11 @@ function parseSettings(fields: DocumentData, privateFields: DocumentData = {}): 
         && isValidDateKey(time.slice(0, 10)))
       : [],
     travelBufferMinutes: typeof fields.travelBufferMinutes === 'number'
-      ? fields.travelBufferMinutes
-      : 120,
+      ? Math.max(180, fields.travelBufferMinutes)
+      : 180,
+    whatsapp: typeof fields.whatsapp === 'string' ? fields.whatsapp : '',
+    contactAddress: typeof fields.contactAddress === 'string' ? fields.contactAddress : '',
+    socialLinks: typeof fields.socialLinks === 'object' && fields.socialLinks !== null ? fields.socialLinks as Record<string, string> : {},
     serviceAreas: parseServiceAreas(fields.serviceAreas),
     isBookingOpen: fields.isBookingOpen !== false,
   }
@@ -463,11 +469,17 @@ export async function saveBusinessSettings(settings: BusinessSettings) {
   const email = settings.email.trim()
   const address = settings.address.trim()
   if (!displayName || displayName.length > 120 || contactPerson.length > 120
-    || phone.length > 30 || email.length > 254 || address.length > 500) {
+    || phone.length > 30 || email.length > 254 || address.length > 500
+    || settings.whatsapp.trim().length > 30 || settings.contactAddress.trim().length > 500) {
     throw new FirebaseServiceError('Check that the business name, phone, email and private address are within their allowed lengths.')
   }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new FirebaseServiceError('Enter a valid contact email address.')
+  }
+  for (const url of Object.values(settings.socialLinks)) {
+    if (url && (url.length > 2048 || !/^https:\/\//i.test(url))) {
+      throw new FirebaseServiceError('Social links must use secure https URLs.')
+    }
   }
 
   const businessHours = Object.fromEntries(
@@ -496,9 +508,9 @@ export async function saveBusinessSettings(settings: BusinessSettings) {
     || !isValidDateKey(time.slice(0, 10)))) {
     throw new FirebaseServiceError('Blocked date and time entries must use YYYY-MM-DDTHH:MM format.')
   }
-  if (!Number.isInteger(settings.travelBufferMinutes) || settings.travelBufferMinutes < 120
+  if (!Number.isInteger(settings.travelBufferMinutes) || settings.travelBufferMinutes < 180
     || settings.travelBufferMinutes > 1440) {
-    throw new FirebaseServiceError('The travel buffer must be between 120 and 1440 minutes.')
+    throw new FirebaseServiceError('The appointment buffer must be between 180 and 1440 minutes.')
   }
   const serviceAreas = settings.serviceAreas.map((area) => {
     const locality = area.locality.trim()
@@ -519,6 +531,9 @@ export async function saveBusinessSettings(settings: BusinessSettings) {
       contactPerson,
       phone,
       email,
+      whatsapp: settings.whatsapp.trim(),
+      contactAddress: settings.contactAddress.trim(),
+      socialLinks: Object.fromEntries(Object.entries(settings.socialLinks).map(([key, value]) => [key, value.trim()])),
       address: deleteField(),
       businessHours,
       availableTimes,
